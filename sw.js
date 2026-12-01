@@ -1,11 +1,12 @@
-const CACHE = "rb-reader-web-3";
+const CACHE = "rb-reader-web-4";
 const shell = [
   "index.html", "reader.js", "pack.js", "tulip.js", "style.css",
   "manifest.webmanifest", "icon-192.png", "icon-512.png"
 ].map(path => new URL(path, self.registration.scope).href);
 
 self.addEventListener("install", event => {
-  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(shell)));
+  const requests = shell.map(url => new Request(url, { cache: "reload" }));
+  event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(requests)));
 });
 
 self.addEventListener("activate", event => {
