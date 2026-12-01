@@ -25,12 +25,20 @@
     </section>
     <section id="route" hidden>
       <div class="route-header"><h2 id="title"></h2><p id="count"></p></div>
+      <div class="route-tools">
+        <button id="gps" type="button" aria-pressed="false">Avvia GPS</button>
+        <button id="csv" type="button" disabled>Esporta CSV</button>
+      </div>
       <div id="notes"></div>
     </section>
   </main>
   <nav id="controls" aria-label="Navigazione delle note" hidden>
-    <button id="prev" type="button">Precedente</button>
-    <button id="next" type="button">Successiva</button>
+    <p id="gps-status" role="status"></p>
+    <div class="navigation-buttons">
+      <button id="prev" type="button">Precedente</button>
+      <button id="validate" type="button">Convalida</button>
+      <button id="next" type="button">Successiva</button>
+    </div>
   </nav>
 </body>
 </html>

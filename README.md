@@ -23,9 +23,13 @@ Versione di prova di RB Reader per iPhone. Apre i pack ZIP di RB Reader e mostra
 
 Per segnalare un problema, indica il modello di iPhone, la versione di iOS e il passaggio in cui si presenta.
 
-### Funzioni di questa prova
+### Prova sul campo
 
-La webapp supporta un giro alla volta e lo scorrimento manuale delle note. GPS, avanzamento automatico e classifiche non sono disponibili in questa versione di prova. Il formato del pack si basa su RB Reader Android 3.1.0.
+Carica un giro con note nella tua zona. Tocca **Avvia GPS** e consenti l’accesso alla posizione. La nota attiva diventa arancione quando ti avvicini secondo le stesse soglie di RB Reader Android.
+
+Prova **Convalida** prima da oltre 100 m, poi vicino alla nota. Entro 100 m, la nota diventa verde e la webapp passa alla successiva. Le convalide restano salvate quando riapri la webapp. Usa **Esporta CSV** per condividere numero della nota, ora UTC, distanza e precisione GPS al momento della convalida.
+
+La webapp conserva un giro alla volta. Il CSV serve per la prova sul campo. L’avanzamento automatico e i calcoli di classifica non sono disponibili in questa versione.
 
 
 ## Español
@@ -49,9 +53,13 @@ Versión de prueba de RB Reader para iPhone. Abre los paquetes ZIP de RB Reader 
 
 Si encuentras un problema, indica el modelo de iPhone, la versión de iOS y en qué paso ocurre.
 
-### Funciones de esta versión de prueba
+### Prueba sobre el terreno
 
-La app web guarda una ruta a la vez y permite avanzar y retroceder manualmente por las notas. El GPS, el avance automático y las clasificaciones no están disponibles en esta versión de prueba. El formato del paquete se basa en RB Reader para Android 3.1.0.
+Carga una ruta con notas cerca de ti. Toca **Avvia GPS** (activar GPS) y permite el acceso a tu ubicación. La nota activa aparece en naranja cuando te acercas, con los mismos umbrales de RB Reader para Android.
+
+Prueba **Convalida** (validar) primero a más de 100 m y después cerca de la nota. A 100 m o menos, la nota aparece en verde y la app pasa a la siguiente. Las validaciones se conservan al volver a abrir la app. Usa **Esporta CSV** (exportar CSV) para compartir el número de la nota, la hora UTC, la distancia y la precisión del GPS al validarla.
+
+La app guarda una ruta a la vez. El CSV sirve para la prueba sobre el terreno. El avance automático y los cálculos de clasificación no están disponibles en esta versión.
 
 ## English
 
@@ -74,6 +82,10 @@ Trial version of RB Reader for iPhone. It opens RB Reader ZIP packs and shows ro
 
 If you run into a problem, include your iPhone model, iOS version, and the step where it happened.
 
-### Features in this trial
+### Field test
 
-The web app stores one route at a time and lets you move through the notes manually. GPS, automatic note advancement, and rankings are unavailable in this trial. The pack format is based on RB Reader for Android 3.1.0.
+Load a route with notes near you. Tap **Avvia GPS** (start GPS) and allow location access. The active note turns orange as you approach it, using the same thresholds as RB Reader for Android.
+
+Try **Convalida** (validate) first from more than 100 m away, then close to the note. At 100 m or less, the note turns green and the app moves to the next one. Validations are saved when you reopen the app. Use **Esporta CSV** (export CSV) to share the note number, UTC time, distance, and GPS accuracy at validation.
+
+The app stores one route at a time. The CSV is for field testing. Automatic validation and ranking calculations are unavailable in this trial.

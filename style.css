@@ -40,13 +40,15 @@ h1 { font-size: 1.3rem; }
 .import { flex: 0 0 auto; color: var(--dark); background: var(--green); }
 .import input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
 .import:focus-within, button:focus-visible { outline: 3px solid #1979bf; outline-offset: 3px; }
-main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px 110px; }
+main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(118px + env(safe-area-inset-bottom)); }
 #welcome, #status { background: white; border-radius: 12px; padding: 18px; }
 #welcome p { color: var(--muted); line-height: 1.5; margin-top: 8px; }
 #status { margin-bottom: 12px; }
 .route-header { padding: 4px 4px 12px; }
 .route-header h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
 #count { color: var(--muted); margin-top: 4px; }
+.route-tools { display: flex; gap: 8px; margin: 0 0 12px; }
+.route-tools button { background: white; color: var(--dark); border: 1px solid #d5dfd9; }
 #notes { display: grid; gap: 8px; }
 .note {
   display: grid;
@@ -60,6 +62,9 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px 110px; }
   scroll-margin-top: calc(82px + env(safe-area-inset-top));
 }
 .note[aria-current="true"] { border-color: #46702c; background: #f5faef; }
+.note[data-validation="near"] { border-color: #b7610a; background: #ffe4ba; }
+.note[data-validation="confirmed"] { border-color: #46702c; background: #e2f3d0; }
+.note-validation { display: block; color: #35562a; font-size: .75rem; }
 .note-num { font-size: .875rem; color: var(--muted); }
 .metrics strong { display: block; font-size: clamp(1.05rem,4vw,1.5rem); }
 .metrics small { display: block; font-size: .75rem; color: var(--muted); }
@@ -72,10 +77,9 @@ nav {
   inset: auto 0 0;
   background: var(--dark);
   padding: 10px max(12px, env(safe-area-inset-right)) calc(10px + env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
-  display: flex;
-  justify-content: center;
-  gap: 10px;
 }
-nav button { width: min(46%, 350px); background: white; color: var(--dark); }
-nav button:last-child { background: var(--green); }
-nav button:disabled { opacity: .43; cursor: default; }
+#gps-status { color: white; text-align: center; margin-bottom: 8px; font-size: .875rem; }
+.navigation-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-width: 720px; margin: auto; }
+nav button { padding-inline: 3px; background: white; color: var(--dark); }
+#validate { background: var(--green); }
+button:disabled { opacity: .43; cursor: default; }
