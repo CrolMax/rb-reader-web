@@ -114,13 +114,13 @@ function render(pack, entries, cursor = 0) {
     distance(metrics, number(note.parz, note.km_parz), "km parziali");
     card.append(drawTulip(pack.notes, index, iconAssets));
     const details = append(card, "div");
-    append(details, "p", "description", note.desc || note.testo || "");
     const capHeader = number(note.cap_hdr);
     const capLength = number(note.cap_km);
     const cap = number(note.cap, note.cap_small, note.cap_hdr);
     if (capHeader !== null && capLength !== null) {
-      append(details, "p", "cap", `CAP ${bearing(capHeader)} · ${kmFormat.format(capLength)} km`);
+      append(details, "p", "cap cap-instruction", `CAP ${bearing(capHeader)} · ${kmFormat.format(capLength)} km`);
     }
+    append(details, "p", "description", note.desc || note.testo || "");
     if (!note.hide_cap_btm && cap !== null) append(details, "p", "cap", `CAP ${bearing(cap)}`);
     return card;
   });

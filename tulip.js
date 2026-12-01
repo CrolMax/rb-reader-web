@@ -74,8 +74,8 @@ function addIcon(svg, icon, asset, centered) {
   if (!asset) return;
   const height = Math.min(60, Math.max(9, number(icon.size) ?? 28));
   const width = height * Math.min(3, Math.max(0.5, asset.aspect));
-  const x = centered ? -width / 2 : (number(icon.pos?.[0]) ?? -60) * 0.9;
-  const y = centered ? -height / 2 : (number(icon.pos?.[1]) ?? 40) * 0.9;
+  const x = centered ? -width / 2 : (number(icon.pos?.[0]) ?? -60);
+  const y = centered ? -height / 2 : (number(icon.pos?.[1]) ?? 40);
   const angle = number(icon.angle, icon.rot, icon.deg) ?? 0;
   const transform = `translate(${x} ${y}) rotate(${angle})${icon.flipX === true ? " scale(-1 1)" : ""}`;
   shape(svg, "image", { x: 0, y: 0, width, height, href: asset.url, transform });
@@ -85,7 +85,7 @@ export function drawTulip(notes, index, urls) {
   const note = notes[index];
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("class", "tulip");
-  svg.setAttribute("viewBox", "-80 -76 160 152");
+  svg.setAttribute("viewBox", "-115 -81 230 162");
   svg.setAttribute("role", "img");
   svg.setAttribute("aria-label", "Schema del bivio");
   if (Array.isArray(note.bivio)) note.bivio.forEach(item => branch(svg, item));
