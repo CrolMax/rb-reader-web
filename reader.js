@@ -11,7 +11,7 @@ const kmFormat = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maxi
 
 let database;
 let cards = [];
-let urls = new Map();
+let iconAssets = new Map();
 let active = 0;
 let loading = false;
 
@@ -89,9 +89,21 @@ function selectNote(index, scroll = false, persist = true) {
   }).catch(() => message("Non è stato possibile salvare la posizione tra le note."));
 }
 
-function render(pack, cursor = 0) {
-  for (const url of urls.values()) URL.revokeObjectURL(url);
-  urls = new Map([...pack.icons].map(([name, blob]) => [name, URL.createObjectURL(blob)]));
+async function loadIcon(blob) {
+  const url = URL.createObjectURL(blob);
+  const image = new Image();
+  image.src = url;
+  await image.decode().catch(() => {});
+  return { url, aspect: image.naturalWidth / image.naturalHeight || 1 };
+}
+
+function loadIcons(pack) {
+  return Promise.all([...pack.icons].map(async ([name, blob]) => [name, await loadIcon(blob)]));
+}
+
+function render(pack, entries, cursor = 0) {
+  for (const asset of iconAssets.values()) URL.revokeObjectURL(asset.url);
+  iconAssets = new Map(entries);
   const fragment = document.createDocumentFragment();
   cards = pack.notes.map((note, index) => {
     const card = append(fragment, "article", "note");
@@ -100,7 +112,7 @@ function render(pack, cursor = 0) {
     append(metrics, "p", "note-num", `Nota ${number(note.num) ?? index + 1}`);
     distance(metrics, number(note.prog, note.km_prog), "km totali");
     distance(metrics, number(note.parz, note.km_parz), "km parziali");
-    card.append(drawTulip(pack.notes, index, urls));
+    card.append(drawTulip(pack.notes, index, iconAssets));
     const details = append(card, "div");
     append(details, "p", "description", note.desc || note.testo || "");
     const capHeader = number(note.cap_hdr);
@@ -146,7 +158,7 @@ startOffline();
   try {
     database = await openDatabase();
     const { pack, cursor } = await restore();
-    if (pack) render(pack, cursor);
+    if (pack) render(pack, await loadIcons(pack), cursor);
     input.disabled = false;
   } catch {
     message("Impossibile accedere allo spazio per salvare il giro su questo dispositivo.");
@@ -161,8 +173,14 @@ input.addEventListener("change", async () => {
   message("Apertura del roadbook…");
   try {
     const pack = await readPack(file);
-    await save(pack);
-    render(pack);
+    const entries = await loadIcons(pack);
+    try {
+      await save(pack);
+    } catch (error) {
+      for (const [, asset] of entries) URL.revokeObjectURL(asset.url);
+      throw error;
+    }
+    render(pack, entries);
     window.scrollTo(0, 0);
     message("");
   } catch (error) {

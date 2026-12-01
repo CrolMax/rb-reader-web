@@ -1,4 +1,4 @@
-const CACHE = "rb-reader-web-1";
+const CACHE = "rb-reader-web-2";
 const shell = [
   "index.html", "reader.js", "pack.js", "tulip.js", "style.css",
   "manifest.webmanifest", "icon-192.png", "icon-512.png"

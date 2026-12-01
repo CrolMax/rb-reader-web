@@ -55,28 +55,30 @@ function road(parent, angle, type, arrow = false) {
 function branch(parent, item) {
   const x = number(item?.punta?.[0]), y = number(item?.punta?.[1]);
   if (x === null || y === null) return;
-  const from = [number(item.pivot?.[0]) ?? 0, -(number(item.pivot?.[1]) ?? 0)];
-  const tip = [x, -y];
+  // Bivio coordinates are already relative to the Editor canvas (+Y down).
+  const from = [number(item.pivot?.[0]) ?? 0, number(item.pivot?.[1]) ?? 0];
+  const tip = [x, y];
   const width = Math.min(16, Math.max(1, number(item.th) ?? 2));
   line(parent, from, tip, "#9a9a9a", width);
   if ([1, 2].includes(number(item.rt))) line(parent, from, tip, "white", width / 3);
-  const length = Math.hypot(x - from[0], -y - from[1]);
+  const length = Math.hypot(x - from[0], y - from[1]);
   if (!length) return;
-  const ux = (x - from[0]) / length, uy = (-y - from[1]) / length;
+  const ux = (x - from[0]) / length, uy = (y - from[1]) / length;
   for (const distance of [2, 8]) {
-    const cx = x - distance * ux, cy = -y - distance * uy;
+    const cx = x - distance * ux, cy = y - distance * uy;
     line(parent, [cx - uy * 5, cy + ux * 5], [cx + uy * 5, cy - ux * 5], "#777", 2);
   }
 }
 
-function addIcon(svg, icon, url, centered) {
-  if (!url) return;
-  const size = Math.min(60, Math.max(9, number(icon.size) ?? 28));
-  const x = centered ? -size / 2 : (number(icon.pos?.[0]) ?? -60) * 0.9;
-  const y = centered ? -size / 2 : (number(icon.pos?.[1]) ?? 40) * 0.9;
+function addIcon(svg, icon, asset, centered) {
+  if (!asset) return;
+  const height = Math.min(60, Math.max(9, number(icon.size) ?? 28));
+  const width = height * Math.min(3, Math.max(0.5, asset.aspect));
+  const x = centered ? -width / 2 : (number(icon.pos?.[0]) ?? -60) * 0.9;
+  const y = centered ? -height / 2 : (number(icon.pos?.[1]) ?? 40) * 0.9;
   const angle = number(icon.angle, icon.rot, icon.deg) ?? 0;
   const transform = `translate(${x} ${y}) rotate(${angle})${icon.flipX === true ? " scale(-1 1)" : ""}`;
-  shape(svg, "image", { x: 0, y: 0, width: size, height: size, href: url, transform });
+  shape(svg, "image", { x: 0, y: 0, width, height, href: asset.url, transform });
 }
 
 export function drawTulip(notes, index, urls) {
@@ -92,7 +94,7 @@ export function drawTulip(notes, index, urls) {
   const outgoing = number(note.bearing_out, note.cap_small, note.cap);
   road(svg, 180, roadType(note, "in") ?? roadType(notes[index - 1], "out"));
   road(svg, firstOrLast ? 0 : outgoing === null ? null : outgoing - (incoming ?? 0), roadType(note, "out"), true);
-  shape(svg, "circle", { cx: 0, cy: 0, r: 10, fill: "white", stroke: "black", "stroke-width": 2 });
+  shape(svg, "circle", { cx: 0, cy: 0, r: 5.5, fill: "white", stroke: "black", "stroke-width": 1.5 });
   for (const icon of Array.isArray(note.icons) ? note.icons : []) {
     if (!icon) continue;
     const name = basename(icon.file || icon.name);
