@@ -3,12 +3,11 @@ import { drawTulip, number } from "./tulip.js";
 import { distanceToNote, isApproaching, notePosition, validationCsv, VALIDATION_RADIUS } from "./validation.js";
 
 const byId = id => document.getElementById(id);
+const header = document.querySelector("header");
 const input = byId("pack");
-const prev = byId("prev");
-const next = byId("next");
+const offline = byId("offline");
 const gps = byId("gps");
 const gpsStatus = byId("gps-status");
-const validate = byId("validate");
 const csv = byId("csv");
 const count = byId("count");
 const notesNode = byId("notes");
@@ -29,7 +28,7 @@ let locationFix = null;
 let gpsError = "";
 let validationFeedback = "";
 let fixTimer;
-let nearIndex = -1;
+let pendingIndex = -1;
 const FIX_AGE_MS = 15000;
 const GPS_OPTIONS = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
 
@@ -122,8 +121,11 @@ function selectNote(index, scroll = false, persist = true) {
   active = target;
   cards[active].setAttribute("aria-current", "true");
   count.textContent = `Nota ${active + 1} di ${cards.length}`;
-  if (scroll) cards[active].scrollIntoView({ block: "start" });
   refreshControls();
+  if (scroll) {
+    cards[active].style.scrollMarginTop = `${header.offsetHeight + 8}px`;
+    cards[active].scrollIntoView({ block: "start" });
+  }
   if (persist) storage("readwrite", store => {
     store.put(target, "cursor");
     return () => undefined;
@@ -139,30 +141,43 @@ function markConfirmed() {
   }
 }
 
+function nextValidationIndex() {
+  return (run.rows.at(-1)?.index ?? -1) + 1;
+}
+
+function tapNote(index) {
+  const pending = nextValidationIndex();
+  if (index >= pending && (index === pending || index === active) && positions[index]) {
+    void validateNote(index);
+  } else {
+    selectNote(index);
+  }
+}
+
 function refreshControls() {
   if (!cards.length) return;
-  const nextIndex = (run.rows.at(-1)?.index ?? -1) + 1;
+  const nextIndex = nextValidationIndex();
   const busy = loading || validating;
-  prev.disabled = busy || active === 0;
-  next.disabled = busy || active === cards.length - 1;
-  validate.disabled = busy || active < nextIndex || !positions[active];
   csv.disabled = busy || !run.rows.length;
   gps.disabled = busy;
   gps.setAttribute("aria-pressed", String(gpsEnabled));
   gps.textContent = gpsEnabled ? "Ferma GPS" : "Avvia GPS";
 
-  if (cards[nearIndex]?.dataset.validation === "near") delete cards[nearIndex].dataset.validation;
-  nearIndex = -1;
-  const target = positions[nextIndex];
-  if (locationFix && target) {
-    const meters = distanceToNote(locationFix, target);
-    if (isApproaching(locationFix, target, positions[nextIndex - 1], meters)) {
-      nearIndex = nextIndex;
-      cards[nextIndex].dataset.validation = "near";
-    }
+  const previous = cards[pendingIndex];
+  if (pendingIndex !== nextIndex && previous && previous.dataset.validation !== "confirmed") {
+    delete previous.dataset.validation;
+  }
+  pendingIndex = nextIndex;
+  const pending = cards[pendingIndex];
+  if (pending) {
+    const target = positions[pendingIndex];
+    const near = locationFix && target && isApproaching(
+      locationFix, target, positions[pendingIndex - 1], distanceToNote(locationFix, target)
+    );
+    pending.dataset.validation = near ? "near" : "next";
   }
 
-  let status = "Avvia il GPS per la prova sul campo.";
+  let status = "";
   if (validating) status = "Convalida in corso…";
   else if (validationFeedback) status = validationFeedback;
   else if (nextIndex >= cards.length) status = "Giro concluso.";
@@ -173,6 +188,8 @@ function refreshControls() {
     status = `Nota ${active + 1} a ${meters} m · precisione ±${Math.round(locationFix.accuracy)} m`;
   } else if (gpsEnabled) status = "In attesa della posizione GPS…";
   if (gpsStatus.textContent !== status) gpsStatus.textContent = status;
+  gpsStatus.hidden = !status;
+  offline.hidden = Boolean(status);
 }
 
 function receiveFix(position) {
@@ -238,11 +255,11 @@ function currentFix() {
   });
 }
 
-async function validateNote() {
-  const index = active;
+async function validateNote(index) {
   const target = positions[index];
-  if (!target || loading || validating || (run.rows.at(-1)?.index ?? -1) >= index) return;
+  if (!target || loading || validating || index < nextValidationIndex()) return;
   if (!enableGps()) return;
+  if (index !== active) selectNote(index, false, false);
   validating = true;
   input.disabled = true;
   message("");
@@ -271,7 +288,9 @@ async function validateNote() {
     run = result.run;
     markConfirmed();
     if (result.added) {
+      const focusOnNote = document.activeElement === cards[index];
       selectNote(following, true, false);
+      if (focusOnNote) cards[following].focus({ preventScroll: true });
       if (index === cards.length - 1) validationFeedback = "Ultima nota convalidata. Giro concluso.";
     } else {
       validationFeedback = "Questa nota è già stata superata in un’altra scheda.";
@@ -323,16 +342,28 @@ function render(pack, entries, cursor = 0) {
   const fragment = document.createDocumentFragment();
   positions = pack.notes.map(notePosition);
   validationLabels = [];
-  nearIndex = -1;
+  pendingIndex = -1;
   cards = pack.notes.map((note, index) => {
     const card = append(fragment, "article", "note");
-    card.addEventListener("click", () => selectNote(index));
+    card.tabIndex = 0;
+    card.setAttribute("role", "button");
+    card.addEventListener("click", () => {
+      card.blur();
+      tapNote(index);
+    });
+    card.addEventListener("keydown", event => {
+      if (event.key !== "Enter" && event.key !== " ") return;
+      event.preventDefault();
+      if (!event.repeat && !event.isComposing) tapNote(index);
+    });
     const metrics = append(card, "div", "metrics");
     const noteNumber = number(note.num) ?? index + 1;
     card.dataset.note = String(noteNumber);
     append(metrics, "p", "note-num", `Nota ${noteNumber}`);
     distance(metrics, number(note.prog, note.km_prog), "km totali");
     distance(metrics, number(note.parz, note.km_parz), "km parziali");
+    const cap = number(note.cap, note.cap_small, note.cap_hdr);
+    if (!note.hide_cap_btm && cap !== null) append(metrics, "p", "cap-small", bearing(cap));
     const label = append(metrics, "span", "note-validation", "Convalidata");
     label.hidden = true;
     validationLabels.push(label);
@@ -340,25 +371,21 @@ function render(pack, entries, cursor = 0) {
     const details = append(card, "div");
     const capHeader = number(note.cap_hdr);
     const capLength = number(note.cap_km);
-    const cap = number(note.cap, note.cap_small, note.cap_hdr);
     if (capHeader !== null && capLength !== null) {
-      append(details, "p", "cap cap-instruction", `CAP ${bearing(capHeader)} · ${kmFormat.format(capLength)} km`);
+      append(details, "p", "cap-instruction", `CAP ${bearing(capHeader)} · ${kmFormat.format(capLength)} km`);
     }
     append(details, "p", "description", note.desc || note.testo || "");
-    if (!note.hide_cap_btm && cap !== null) append(details, "p", "cap", `CAP ${bearing(cap)}`);
     return card;
   });
   notesNode.replaceChildren(fragment);
   byId("title").textContent = pack.title;
   byId("welcome").hidden = true;
   byId("route").hidden = false;
-  byId("controls").hidden = false;
   markConfirmed();
   selectNote(cursor, cursor > 0, false);
 }
 
 async function startOffline() {
-  const offline = byId("offline");
   if (!("serviceWorker" in navigator)) {
     offline.textContent = "Uso offline non disponibile su questo indirizzo.";
     return;
@@ -410,6 +437,7 @@ input.addEventListener("change", async () => {
       throw error;
     }
     render(pack, entries);
+    input.blur();
     window.scrollTo(0, 0);
     message("");
   } catch (error) {
@@ -423,11 +451,19 @@ input.addEventListener("change", async () => {
     refreshControls();
   }
 });
-prev.addEventListener("click", () => selectNote(active - 1, true));
-next.addEventListener("click", () => selectNote(active + 1, true));
-validate.addEventListener("click", validateNote);
+document.addEventListener("keydown", event => {
+  if (event.key !== "Enter" || event.defaultPrevented || event.isComposing ||
+      event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+  if (event.target instanceof Element &&
+      event.target.closest("button, input, select, textarea, a[href], [contenteditable]")) return;
+  const pending = nextValidationIndex();
+  if (!cards[pending]) return;
+  event.preventDefault();
+  if (!event.repeat) void validateNote(pending);
+});
 csv.addEventListener("click", exportCsv);
-gps.addEventListener("click", () => {
+gps.addEventListener("click", event => {
+  if (event.detail > 0) gps.blur();
   validationFeedback = "";
   if (!gpsEnabled) {
     enableGps();

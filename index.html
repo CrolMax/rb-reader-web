@@ -14,7 +14,11 @@
 </head>
 <body>
   <header>
-    <div><h1>RB Reader</h1><p id="offline" role="status">Preparazione per l’uso offline…</p></div>
+    <div>
+      <h1>RB Reader</h1>
+      <p id="offline" role="status">Preparazione per l’uso offline…</p>
+      <p id="gps-status" role="status" hidden></p>
+    </div>
     <label class="import">Apri ZIP<input id="pack" type="file" accept=".zip,application/zip"></label>
   </header>
   <main>
@@ -32,13 +36,5 @@
       <div id="notes"></div>
     </section>
   </main>
-  <nav id="controls" aria-label="Navigazione delle note" hidden>
-    <p id="gps-status" role="status"></p>
-    <div class="navigation-buttons">
-      <button id="prev" type="button">Precedente</button>
-      <button id="validate" type="button">Convalida</button>
-      <button id="next" type="button">Successiva</button>
-    </div>
-  </nav>
 </body>
 </html>
