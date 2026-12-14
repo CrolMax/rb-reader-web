@@ -66,7 +66,8 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(16px + e
 .note:focus-visible { outline: 3px solid #1979bf; outline-offset: 2px; }
 .note[data-validation="next"] { border-color: #8d7822; background: #fff39a; }
 .note[data-validation="near"] { border-color: #b7610a; background: #ffe4ba; }
-.note[data-validation="confirmed"] { border-color: #346414; background: #adeb6a; }
+.note[data-validation="confirmed"] { border-color: #346414; background: #8cff00; }
+.note[data-validation="confirmed"] .tulip { background: transparent; }
 .note-validation { display: block; color: #35562a; font-size: .75rem; }
 .note-num { font-size: .875rem; color: var(--muted); }
 .metrics strong { display: block; font-size: clamp(1.05rem,4vw,1.5rem); }
@@ -76,3 +77,19 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(16px + e
 .cap-small { color: #8b1717; margin-top: 4px; font-size: .875rem; font-weight: 700; }
 .cap-instruction { color: #a62222; font-size: 1rem; font-weight: 750; margin: 0 0 4px; }
 button:disabled { opacity: .43; cursor: default; }
+#csv-notice {
+  position: fixed;
+  inset: auto 16px calc(16px + env(safe-area-inset-bottom));
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin: auto;
+  padding: 10px 14px;
+  border-radius: 9px;
+  color: white;
+  background: var(--dark);
+}
+#csv-save { background: var(--green); color: var(--dark); }

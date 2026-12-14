@@ -1,6 +1,6 @@
 import { readPack } from "./pack.js";
 import { drawTulip, number } from "./tulip.js";
-import { distanceToNote, isApproaching, notePosition, validationCsv, VALIDATION_RADIUS } from "./validation.js";
+import { csvNotes, distanceToNote, isApproaching, notePosition, validationCsv, VALIDATION_RADIUS } from "./validation.js";
 
 const byId = id => document.getElementById(id);
 const header = document.querySelector("header");
@@ -9,6 +9,8 @@ const offline = byId("offline");
 const gps = byId("gps");
 const gpsStatus = byId("gps-status");
 const csv = byId("csv");
+const csvNotice = byId("csv-notice");
+const csvStatus = byId("csv-status");
 const count = byId("count");
 const notesNode = byId("notes");
 const kmFormat = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -20,6 +22,16 @@ let active = 0;
 let loading = false;
 let validating = false;
 let positions = [];
+let csvRoute = [];
+let routeTitle = "";
+let csvStatusTimer;
+let trip = 0;
+let tripFix = null;
+let tripInterrupted = false;
+let tripTarget = -1;
+let wasNear = false;
+let extraStart = null;
+let peakSpeed = 0;
 let validationLabels = [];
 let run = { id: null, rows: [] };
 let gpsEnabled = false;
@@ -81,7 +93,11 @@ function saveValidation(row, target) {
         updated = { run: current, added: false };
         return;
       }
-      const nextRun = { id: current.id, rows: [...current.rows, row] };
+      const nextRun = {
+        ...current,
+        startedAt: current.startedAt || current.rows[0]?.time || row.time,
+        rows: [...current.rows, row]
+      };
       store.put(nextRun, "validation");
       store.put(target, "cursor");
       updated = { run: nextRun, added: true };
@@ -94,6 +110,13 @@ function message(text) {
   const box = byId("status");
   box.textContent = text;
   box.hidden = !text;
+}
+
+function csvReady(show = true) {
+  clearTimeout(csvStatusTimer);
+  csvNotice.hidden = !show;
+  csvStatus.textContent = show ? "CSV generato." : "";
+  if (show) csvStatusTimer = setTimeout(() => csvReady(false), 7000);
 }
 
 function append(parent, tag, className, value) {
@@ -193,12 +216,32 @@ function refreshControls() {
 }
 
 function receiveFix(position) {
-  const { latitude, longitude, accuracy } = position.coords;
+  const { latitude, longitude, accuracy, speed } = position.coords;
   clearTimeout(fixTimer);
   locationFix = { lat: latitude, lon: longitude, accuracy };
+  const pending = nextValidationIndex();
+  if (positions[pending]) {
+    if (pending !== tripTarget) {
+      tripTarget = pending;
+      wasNear = false;
+      extraStart = null;
+    }
+    const near = distanceToNote(locationFix, positions[pending]) <= VALIDATION_RADIUS;
+    if (!near && wasNear) extraStart ??= trip;
+    wasNear ||= near;
+    if (run.rows.length && accuracy <= 25) {
+      const meters = tripFix ? distanceToNote(tripFix, locationFix) : 0;
+      if (!tripFix || meters >= 5) {
+        trip += meters;
+        tripFix = locationFix;
+      }
+    }
+    if (Number.isFinite(speed)) peakSpeed = Math.max(peakSpeed, speed * 3.6);
+  }
   gpsError = "";
   fixTimer = setTimeout(() => {
     locationFix = null;
+    interruptTrip();
     refreshControls();
   }, FIX_AGE_MS);
   refreshControls();
@@ -207,6 +250,7 @@ function receiveFix(position) {
 function loseFix(error) {
   clearTimeout(fixTimer);
   locationFix = null;
+  interruptTrip();
   gpsError = error.code === 1
     ? "Consenti l’accesso alla posizione per convalidare."
     : "Posizione GPS non disponibile. Riprova all’aperto.";
@@ -215,6 +259,11 @@ function loseFix(error) {
     gpsEnabled = false;
   }
   refreshControls();
+}
+
+function interruptTrip() {
+  tripFix = null;
+  tripInterrupted ||= run.rows.length > 0;
 }
 
 function startWatch() {
@@ -228,6 +277,7 @@ function stopWatch() {
   watchId = null;
   clearTimeout(fixTimer);
   locationFix = null;
+  interruptTrip();
 }
 
 function enableGps() {
@@ -274,12 +324,22 @@ async function validateNote(index) {
       return;
     }
     const following = Math.min(index + 1, cards.length - 1);
+    const report = csvRoute[index];
+    const closedLimit = csvRoute[index - 1]?.speedLimit;
+    const overSpeed = report.limit === "END" && closedLimit !== null && closedLimit !== undefined
+      ? Math.max(0, Math.floor(peakSpeed - closedLimit)) : 0;
     const result = await saveValidation({
       index,
       note: Number(cards[index].dataset.note),
       time: new Date().toISOString(),
       distance: meters,
-      accuracy: fix.accuracy
+      lat: fix.lat,
+      lon: fix.lon,
+      trip: index === 0 ? 0 : (run.rows.length && !tripInterrupted ? Math.round(trip) : null),
+      extra: index === tripTarget && extraStart !== null ? Math.round(trip - extraStart) : 0,
+      capDistance: report.cap ? Math.trunc(distanceToNote(fix, report.cap)) : 0,
+      limit: overSpeed ? `END!@${peakSpeed.toFixed(1)}` : report.limit,
+      speedPenalty: overSpeed * 10
     }, following);
     if (!result) {
       validationFeedback = "Il giro è cambiato in un’altra scheda. Riapri la webapp.";
@@ -288,10 +348,17 @@ async function validateNote(index) {
     run = result.run;
     markConfirmed();
     if (result.added) {
+      trip = 0;
+      tripFix = fix.accuracy <= 25 ? fix : null;
+      tripInterrupted = false;
+      if (report.speedLimit !== closedLimit || index !== tripTarget) peakSpeed = 0;
       const focusOnNote = document.activeElement === cards[index];
       selectNote(following, true, false);
       if (focusOnNote) cards[following].focus({ preventScroll: true });
-      if (index === cards.length - 1) validationFeedback = "Ultima nota convalidata. Giro concluso.";
+      if (index === cards.length - 1) {
+        validationFeedback = "Ultima nota convalidata. Giro concluso.";
+        csvReady();
+      }
     } else {
       validationFeedback = "Questa nota è già stata superata in un’altra scheda.";
     }
@@ -305,7 +372,9 @@ async function validateNote(index) {
 }
 
 async function exportCsv() {
-  const file = new File([validationCsv(run.rows)], "rb-reader-prova.csv", { type: "text/csv" });
+  if (!run.rows.length) return;
+  const name = routeTitle.replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").trim().slice(0, 100) || "Roadbook";
+  const file = new File([validationCsv(run, csvRoute)], `RB_${name}.csv`, { type: "text/csv" });
   const share = { files: [file] };
   if (navigator.canShare?.(share)) {
     try {
@@ -341,6 +410,16 @@ function render(pack, entries, cursor = 0) {
   iconAssets = new Map(entries);
   const fragment = document.createDocumentFragment();
   positions = pack.notes.map(notePosition);
+  csvRoute = csvNotes(pack.notes);
+  routeTitle = pack.title;
+  trip = 0;
+  tripFix = null;
+  tripInterrupted = run.rows.length > 0;
+  tripTarget = -1;
+  wasNear = false;
+  extraStart = null;
+  peakSpeed = 0;
+  csvReady(false);
   validationLabels = [];
   pendingIndex = -1;
   cards = pack.notes.map((note, index) => {
@@ -352,7 +431,7 @@ function render(pack, entries, cursor = 0) {
       tapNote(index);
     });
     card.addEventListener("keydown", event => {
-      if (event.key !== "Enter" && event.key !== " ") return;
+      if (event.key !== " ") return;
       event.preventDefault();
       if (!event.repeat && !event.isComposing) tapNote(index);
     });
@@ -452,16 +531,19 @@ input.addEventListener("change", async () => {
   }
 });
 document.addEventListener("keydown", event => {
-  if (event.key !== "Enter" || event.defaultPrevented || event.isComposing ||
+  const enter = event.key === "Enter" || event.key === "Return" ||
+    event.code === "Enter" || event.code === "NumpadEnter" || event.keyCode === 13;
+  if (!enter || event.defaultPrevented || event.isComposing ||
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.target instanceof Element &&
       event.target.closest("button, input, select, textarea, a[href], [contenteditable]")) return;
   const pending = nextValidationIndex();
   if (!cards[pending]) return;
   event.preventDefault();
-  if (!event.repeat) void validateNote(pending);
+  if (!event.repeat) void validateNote(active >= pending && positions[active] ? active : pending);
 });
 csv.addEventListener("click", exportCsv);
+byId("csv-save").addEventListener("click", exportCsv);
 gps.addEventListener("click", event => {
   if (event.detail > 0) gps.blur();
   validationFeedback = "";
