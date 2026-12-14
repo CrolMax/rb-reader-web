@@ -50,6 +50,18 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(16px + e
 .route-tools { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 12px; }
 .route-tools button { background: white; color: var(--dark); border: 1px solid #d5dfd9; }
 #remote[aria-pressed="true"] { background: var(--green); }
+#remote-return {
+  position: fixed;
+  z-index: 1;
+  min-width: 154px;
+  height: 80px;
+  padding: 0;
+  transform: translate(-50%, -50%);
+  color: white;
+  background: transparent;
+  touch-action: pan-y;
+}
+#remote-return span { background: var(--dark); border-radius: 9px; padding: 10px 12px; }
 #remote-setup {
   position: fixed;
   inset: 0;

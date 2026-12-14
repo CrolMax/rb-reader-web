@@ -17,6 +17,7 @@ const remote = byId("remote");
 const remoteSetup = byId("remote-setup");
 const remoteHelp = byId("remote-help");
 const remoteOff = byId("remote-off");
+const remoteReturn = byId("remote-return");
 const kmFormat = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let database;
@@ -24,6 +25,7 @@ let cards = [];
 let iconAssets = new Map();
 let active = 0;
 let remoteAnchor = null;
+let remoteReturnFrame = 0;
 let loading = false;
 let validating = false;
 let positions = [];
@@ -141,11 +143,43 @@ function bearing(value) {
   return String((Math.round(value) % 360 + 360) % 360).padStart(3, "0") + "°";
 }
 
+function remotePoint() {
+  const viewport = window.visualViewport;
+  return {
+    x: (viewport?.offsetLeft ?? 0) + remoteAnchor.x,
+    y: (viewport?.offsetTop ?? 0) + remoteAnchor.y
+  };
+}
+
+function remoteNoteIndex() {
+  const pending = nextValidationIndex();
+  return active >= pending && positions[active] ? active : pending;
+}
+
+function updateRemoteReturn() {
+  remoteReturnFrame = 0;
+  const card = cards[remoteNoteIndex()];
+  if (!remoteAnchor || !card || loading || validating || remoteSetup.open) {
+    remoteReturn.hidden = true;
+    return;
+  }
+  const { x, y } = remotePoint();
+  const box = card.getBoundingClientRect();
+  const visible = y > header.getBoundingClientRect().bottom && y < window.innerHeight;
+  const aligned = x >= box.left && x < box.right && y >= box.top + 8 && y < box.bottom - 8;
+  remoteReturn.style.left = `${x}px`;
+  remoteReturn.style.top = `${y}px`;
+  remoteReturn.hidden = !visible || aligned;
+}
+
+function scheduleRemoteReturn() {
+  if (!remoteReturnFrame && remoteAnchor) remoteReturnFrame = requestAnimationFrame(updateRemoteReturn);
+}
+
 function alignRemoteNote() {
   const card = cards[active];
   if (remoteAnchor === null || !card) return;
-  const viewport = window.visualViewport;
-  const y = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) * remoteAnchor;
+  const { y } = remotePoint();
   const listTop = notesNode.getBoundingClientRect().top + window.scrollY;
   const firstHeight = cards[0].offsetHeight;
   const lastHeight = cards.at(-1).offsetHeight;
@@ -153,6 +187,7 @@ function alignRemoteNote() {
   notesNode.style.paddingBottom = `${Math.max(0, Math.ceil(window.innerHeight - y - lastHeight / 2))}px`;
   const box = card.getBoundingClientRect();
   window.scrollTo(0, Math.round(window.scrollY + box.top + box.height / 2 - y));
+  scheduleRemoteReturn();
 }
 
 function selectNote(index, scroll = false, persist = true) {
@@ -201,6 +236,7 @@ function tapNote(index) {
 
 function refreshControls() {
   if (!cards.length) return;
+  scheduleRemoteReturn();
   const nextIndex = nextValidationIndex();
   const busy = loading || validating;
   csv.disabled = busy || !run.rows.length;
@@ -557,6 +593,7 @@ remote.addEventListener("click", () => {
   remoteOff.hidden = remoteAnchor === null;
   remoteSetup.returnValue = "";
   remoteSetup.showModal();
+  scheduleRemoteReturn();
 });
 remoteSetup.addEventListener("click", event => {
   if (event.detail === 0 || event.target.closest("button")) return;
@@ -569,13 +606,17 @@ remoteSetup.addEventListener("click", event => {
     remoteHelp.textContent = "Il puntatore deve trovarsi nell’area delle note. Spostalo e riprova.";
     return;
   }
-  remoteAnchor = (event.clientY - top) / height;
+  remoteAnchor = {
+    x: event.clientX - (viewport?.offsetLeft ?? 0),
+    y: event.clientY - top
+  };
   remote.setAttribute("aria-pressed", "true");
   remoteSetup.close("calibrated");
 });
 remoteSetup.addEventListener("close", () => {
   if (remoteSetup.returnValue === "off") {
     remoteAnchor = null;
+    remoteReturn.hidden = true;
     remote.setAttribute("aria-pressed", "false");
     notesNode.style.paddingTop = "";
     notesNode.style.paddingBottom = "";
@@ -586,7 +627,16 @@ remoteSetup.addEventListener("close", () => {
     else alignRemoteNote();
   }
   remote.blur();
+  scheduleRemoteReturn();
 });
+remoteReturn.addEventListener("click", () => {
+  remoteReturn.blur();
+  selectNote(remoteNoteIndex(), true);
+});
+window.addEventListener("scroll", scheduleRemoteReturn, { passive: true });
+window.addEventListener("resize", scheduleRemoteReturn);
+window.visualViewport?.addEventListener("resize", scheduleRemoteReturn);
+window.visualViewport?.addEventListener("scroll", scheduleRemoteReturn, { passive: true });
 document.addEventListener("keydown", event => {
   const enter = event.key === "Enter" || event.key === "Return" ||
     event.code === "Enter" || event.code === "NumpadEnter" || event.keyCode === 13;
@@ -597,7 +647,7 @@ document.addEventListener("keydown", event => {
   const pending = nextValidationIndex();
   if (!cards[pending]) return;
   event.preventDefault();
-  if (!event.repeat) void validateNote(active >= pending && positions[active] ? active : pending);
+  if (!event.repeat) void validateNote(remoteNoteIndex());
 });
 csv.addEventListener("click", exportCsv);
 byId("csv-save").addEventListener("click", exportCsv);
