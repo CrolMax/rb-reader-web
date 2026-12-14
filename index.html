@@ -32,10 +32,21 @@
       <div class="route-tools">
         <button id="gps" type="button" aria-pressed="false">Avvia GPS</button>
         <button id="csv" type="button" disabled>Esporta CSV</button>
+        <button id="remote" type="button" aria-pressed="false">RB Remote</button>
       </div>
       <div id="notes"></div>
     </section>
   </main>
+  <dialog id="remote-setup" aria-labelledby="remote-title">
+    <div>
+      <h2 id="remote-title">RB Remote</h2>
+      <p id="remote-help" role="status">Premi una volta il pulsante del telecomando.</p>
+      <form method="dialog">
+        <button value="cancel" autofocus>Annulla</button>
+        <button id="remote-off" value="off" hidden>Disattiva</button>
+      </form>
+    </div>
+  </dialog>
   <div id="csv-notice" hidden>
     <p id="csv-status" role="status"></p>
     <button id="csv-save" type="button">Salva CSV</button>

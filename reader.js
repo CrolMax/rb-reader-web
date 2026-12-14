@@ -13,12 +13,17 @@ const csvNotice = byId("csv-notice");
 const csvStatus = byId("csv-status");
 const count = byId("count");
 const notesNode = byId("notes");
+const remote = byId("remote");
+const remoteSetup = byId("remote-setup");
+const remoteHelp = byId("remote-help");
+const remoteOff = byId("remote-off");
 const kmFormat = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let database;
 let cards = [];
 let iconAssets = new Map();
 let active = 0;
+let remoteAnchor = null;
 let loading = false;
 let validating = false;
 let positions = [];
@@ -136,6 +141,20 @@ function bearing(value) {
   return String((Math.round(value) % 360 + 360) % 360).padStart(3, "0") + "°";
 }
 
+function alignRemoteNote() {
+  const card = cards[active];
+  if (remoteAnchor === null || !card) return;
+  const viewport = window.visualViewport;
+  const y = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight) * remoteAnchor;
+  const listTop = notesNode.getBoundingClientRect().top + window.scrollY;
+  const firstHeight = cards[0].offsetHeight;
+  const lastHeight = cards.at(-1).offsetHeight;
+  notesNode.style.paddingTop = `${Math.max(0, Math.ceil(y - listTop - firstHeight / 2))}px`;
+  notesNode.style.paddingBottom = `${Math.max(0, Math.ceil(window.innerHeight - y - lastHeight / 2))}px`;
+  const box = card.getBoundingClientRect();
+  window.scrollTo(0, Math.round(window.scrollY + box.top + box.height / 2 - y));
+}
+
 function selectNote(index, scroll = false, persist = true) {
   if (!cards.length || (persist && (loading || validating))) return;
   const target = Math.min(cards.length - 1, Math.max(0, Number.isInteger(index) ? index : 0));
@@ -146,8 +165,11 @@ function selectNote(index, scroll = false, persist = true) {
   count.textContent = `Nota ${active + 1} di ${cards.length}`;
   refreshControls();
   if (scroll) {
-    cards[active].style.scrollMarginTop = `${header.offsetHeight + 8}px`;
-    cards[active].scrollIntoView({ block: "start" });
+    if (remoteAnchor !== null) alignRemoteNote();
+    else {
+      cards[active].style.scrollMarginTop = `${header.offsetHeight + 8}px`;
+      cards[active].scrollIntoView({ block: "start" });
+    }
   }
   if (persist) storage("readwrite", store => {
     store.put(target, "cursor");
@@ -461,7 +483,7 @@ function render(pack, entries, cursor = 0) {
   byId("welcome").hidden = true;
   byId("route").hidden = false;
   markConfirmed();
-  selectNote(cursor, cursor > 0, false);
+  selectNote(cursor, cursor > 0 || remoteAnchor !== null, false);
 }
 
 async function startOffline() {
@@ -517,7 +539,7 @@ input.addEventListener("change", async () => {
     }
     render(pack, entries);
     input.blur();
-    window.scrollTo(0, 0);
+    if (remoteAnchor === null) window.scrollTo(0, 0);
     message("");
   } catch (error) {
     message(error?.name === "QuotaExceededError"
@@ -530,10 +552,45 @@ input.addEventListener("change", async () => {
     refreshControls();
   }
 });
+remote.addEventListener("click", () => {
+  remoteHelp.textContent = "Premi una volta il pulsante del telecomando.";
+  remoteOff.hidden = remoteAnchor === null;
+  remoteSetup.returnValue = "";
+  remoteSetup.showModal();
+});
+remoteSetup.addEventListener("click", event => {
+  if (event.detail === 0 || event.target.closest("button")) return;
+  const list = notesNode.getBoundingClientRect();
+  const viewport = window.visualViewport;
+  const top = viewport?.offsetTop ?? 0;
+  const height = viewport?.height ?? window.innerHeight;
+  if (event.clientX <= list.left || event.clientX >= list.right ||
+      event.clientY <= top + header.offsetHeight || event.clientY >= top + height) {
+    remoteHelp.textContent = "Il puntatore deve trovarsi nell’area delle note. Spostalo e riprova.";
+    return;
+  }
+  remoteAnchor = (event.clientY - top) / height;
+  remote.setAttribute("aria-pressed", "true");
+  remoteSetup.close("calibrated");
+});
+remoteSetup.addEventListener("close", () => {
+  if (remoteSetup.returnValue === "off") {
+    remoteAnchor = null;
+    remote.setAttribute("aria-pressed", "false");
+    notesNode.style.paddingTop = "";
+    notesNode.style.paddingBottom = "";
+    selectNote(active, true, false);
+  } else if (remoteSetup.returnValue === "calibrated") {
+    const pending = nextValidationIndex();
+    if (active < pending && cards[pending]) selectNote(pending, true);
+    else alignRemoteNote();
+  }
+  remote.blur();
+});
 document.addEventListener("keydown", event => {
   const enter = event.key === "Enter" || event.key === "Return" ||
     event.code === "Enter" || event.code === "NumpadEnter" || event.keyCode === 13;
-  if (!enter || event.defaultPrevented || event.isComposing ||
+  if (!enter || remoteSetup.open || event.defaultPrevented || event.isComposing ||
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.target instanceof Element &&
       event.target.closest("button, input, select, textarea, a[href], [contenteditable]")) return;
