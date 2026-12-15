@@ -1,5 +1,6 @@
 import { readPack } from "./pack.js";
 import { drawTulip, number } from "./tulip.js";
+import { playApproach, playConfirmation, unlockAudio } from "./audio.js";
 import { csvNotes, distanceToNote, isApproaching, notePosition, validationCsv, VALIDATION_RADIUS } from "./validation.js";
 
 const byId = id => document.getElementById(id);
@@ -48,6 +49,7 @@ let gpsError = "";
 let validationFeedback = "";
 let fixTimer;
 let pendingIndex = -1;
+let lastApproachSound = -1;
 const FIX_AGE_MS = 15000;
 const GPS_OPTIONS = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
 
@@ -256,6 +258,9 @@ function refreshControls() {
       locationFix, target, positions[pendingIndex - 1], distanceToNote(locationFix, target)
     );
     pending.dataset.validation = near ? "near" : "next";
+    if (near && !busy && nextIndex !== lastApproachSound && playApproach()) {
+      lastApproachSound = nextIndex;
+    }
   }
 
   let status = "";
@@ -406,6 +411,7 @@ async function validateNote(index) {
     run = result.run;
     markConfirmed();
     if (result.added) {
+      playConfirmation();
       trip = 0;
       tripFix = fix.accuracy <= 25 ? fix : null;
       tripInterrupted = false;
@@ -480,6 +486,7 @@ function render(pack, entries, cursor = 0) {
   csvReady(false);
   validationLabels = [];
   pendingIndex = -1;
+  lastApproachSound = -1;
   cards = pack.notes.map((note, index) => {
     const card = append(fragment, "article", "note");
     card.tabIndex = 0;
@@ -491,7 +498,10 @@ function render(pack, entries, cursor = 0) {
     card.addEventListener("keydown", event => {
       if (event.key !== " ") return;
       event.preventDefault();
-      if (!event.repeat && !event.isComposing) tapNote(index);
+      if (!event.repeat && !event.isComposing) {
+        enableSounds(event);
+        tapNote(index);
+      }
     });
     const metrics = append(card, "div", "metrics");
     const noteNumber = number(note.num) ?? index + 1;
@@ -637,6 +647,14 @@ window.addEventListener("scroll", scheduleRemoteReturn, { passive: true });
 window.addEventListener("resize", scheduleRemoteReturn);
 window.visualViewport?.addEventListener("resize", scheduleRemoteReturn);
 window.visualViewport?.addEventListener("scroll", scheduleRemoteReturn, { passive: true });
+function enableSounds(event) {
+  if (event.isTrusted && !event.repeat) {
+    void unlockAudio().then(resumed => {
+      if (resumed) refreshControls();
+    });
+  }
+}
+document.addEventListener("click", enableSounds, true);
 document.addEventListener("keydown", event => {
   const enter = event.key === "Enter" || event.key === "Return" ||
     event.code === "Enter" || event.code === "NumpadEnter" || event.keyCode === 13;
@@ -647,6 +665,7 @@ document.addEventListener("keydown", event => {
   const pending = nextValidationIndex();
   if (!cards[pending]) return;
   event.preventDefault();
+  enableSounds(event);
   if (!event.repeat) void validateNote(remoteNoteIndex());
 });
 csv.addEventListener("click", exportCsv);
