@@ -153,25 +153,39 @@ function remotePoint() {
   };
 }
 
+function remoteNoteY(y) {
+  const viewport = window.visualViewport;
+  const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
+  return Math.max(header.getBoundingClientRect().bottom + 24, Math.min(y, bottom - 24));
+}
+
 function remoteNoteIndex() {
   const pending = nextValidationIndex();
   return active >= pending && positions[active] ? active : pending;
 }
 
+function isNearCardMiddle(box, y) {
+  return y >= box.top + 8 && y < box.bottom - 8;
+}
+
 function updateRemoteReturn() {
   remoteReturnFrame = 0;
-  const card = cards[remoteNoteIndex()];
+  const index = remoteNoteIndex();
+  const card = cards[index];
   if (!remoteAnchor || !card || loading || validating || remoteSetup.open) {
     remoteReturn.hidden = true;
     return;
   }
   const { x, y } = remotePoint();
   const box = card.getBoundingClientRect();
-  const visible = y > header.getBoundingClientRect().bottom && y < window.innerHeight;
-  const aligned = x >= box.left && x < box.right && y >= box.top + 8 && y < box.bottom - 8;
-  remoteReturn.style.left = `${x}px`;
-  remoteReturn.style.top = `${y}px`;
-  remoteReturn.hidden = !visible || aligned;
+  const direct = x >= box.left && x < box.right &&
+    y > header.getBoundingClientRect().bottom && isNearCardMiddle(box, y);
+  const visible = x >= 0 && x < window.innerWidth && y >= 0 && y < window.innerHeight;
+  const label = isNearCardMiddle(box, remoteNoteY(y)) && positions[index] ? "Convalida nota" : "Torna alla nota";
+  remoteReturn.style.left = `${Math.max(77, Math.min(x, window.innerWidth - 77))}px`;
+  remoteReturn.style.top = `${Math.max(40, Math.min(y, window.innerHeight - 40))}px`;
+  if (remoteReturn.textContent !== label) remoteReturn.firstElementChild.textContent = label;
+  remoteReturn.hidden = !visible || direct;
 }
 
 function scheduleRemoteReturn() {
@@ -181,7 +195,7 @@ function scheduleRemoteReturn() {
 function alignRemoteNote() {
   const card = cards[active];
   if (remoteAnchor === null || !card) return;
-  const { y } = remotePoint();
+  const y = remoteNoteY(remotePoint().y);
   const listTop = notesNode.getBoundingClientRect().top + window.scrollY;
   const firstHeight = cards[0].offsetHeight;
   const lastHeight = cards.at(-1).offsetHeight;
@@ -607,17 +621,15 @@ remote.addEventListener("click", () => {
 });
 remoteSetup.addEventListener("click", event => {
   if (event.detail === 0 || event.target.closest("button")) return;
-  const list = notesNode.getBoundingClientRect();
   const viewport = window.visualViewport;
   const top = viewport?.offsetTop ?? 0;
+  const left = viewport?.offsetLeft ?? 0;
   const height = viewport?.height ?? window.innerHeight;
-  if (event.clientX <= list.left || event.clientX >= list.right ||
-      event.clientY <= top + header.offsetHeight || event.clientY >= top + height) {
-    remoteHelp.textContent = "Il puntatore deve trovarsi nell’area delle note. Spostalo e riprova.";
-    return;
-  }
+  const width = viewport?.width ?? window.innerWidth;
+  if (event.clientX < left || event.clientX >= left + width ||
+      event.clientY < top || event.clientY >= top + height) return;
   remoteAnchor = {
-    x: event.clientX - (viewport?.offsetLeft ?? 0),
+    x: event.clientX - left,
     y: event.clientY - top
   };
   remote.setAttribute("aria-pressed", "true");
@@ -641,7 +653,13 @@ remoteSetup.addEventListener("close", () => {
 });
 remoteReturn.addEventListener("click", () => {
   remoteReturn.blur();
-  selectNote(remoteNoteIndex(), true);
+  const index = remoteNoteIndex();
+  if (!remoteAnchor || !cards[index] || loading || validating) return;
+  if (positions[index] && isNearCardMiddle(cards[index].getBoundingClientRect(), remoteNoteY(remotePoint().y))) {
+    void validateNote(index);
+  } else {
+    selectNote(index, true);
+  }
 });
 window.addEventListener("scroll", scheduleRemoteReturn, { passive: true });
 window.addEventListener("resize", scheduleRemoteReturn);
