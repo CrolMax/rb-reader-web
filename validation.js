@@ -106,7 +106,8 @@ export function validationCsv(run, notes) {
   const km = Math.round((notes[last.index]?.prog ?? 0) * 10);
   const elapsed = Math.max(1, (end - first) / 1000);
   const avg = finished ? km * 3600 / elapsed : 0;
-  const meta = ["000", day, clock(first), finished ? clock(end) : "000000",
+  const crew = /^[0-9]{1,3}$/.test(run.crew ?? "") ? run.crew.padStart(3, "0") : "000";
+  const meta = [crew, day, clock(first), finished ? clock(end) : "000000",
     ...[points, skip, extra, cap, speed].map(value => fixed(value, 4)),
     fixed(km, 5), fixed(avg, 3)].join("");
   if (finished) lines.push("END," + last.time);

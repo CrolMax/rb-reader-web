@@ -19,13 +19,16 @@ const remoteSetup = byId("remote-setup");
 const remoteHelp = byId("remote-help");
 const remoteOff = byId("remote-off");
 const remoteReturn = byId("remote-return");
+const runSetup = byId("run-setup");
+const runCrew = byId("run-crew");
 const kmFormat = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let database;
 let cards = [];
 let iconAssets = new Map();
 let active = 0;
-let remoteAnchor = null;
+const REMOTE_CALIBRATION = "rb-reader-remote";
+let remoteAnchor = readRemoteCalibration();
 let remoteReturnFrame = 0;
 let loading = false;
 let validating = false;
@@ -52,6 +55,42 @@ let pendingIndex = -1;
 let lastApproachSound = -1;
 const FIX_AGE_MS = 15000;
 const GPS_OPTIONS = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
+
+function readRemoteCalibration() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(REMOTE_CALIBRATION));
+    if (saved?.width === window.innerWidth && Number.isFinite(saved.x) && Number.isFinite(saved.y)) {
+      return saved;
+    }
+  } catch {
+    // The remote can still be calibrated for the current page.
+  }
+  return null;
+}
+
+function saveRemoteCalibration(anchor) {
+  remoteAnchor = anchor;
+  remote.setAttribute("aria-pressed", String(Boolean(anchor)));
+  try {
+    if (anchor) localStorage.setItem(REMOTE_CALIBRATION, JSON.stringify(anchor));
+    else localStorage.removeItem(REMOTE_CALIBRATION);
+  } catch {
+    // Keep using the calibration for the current page.
+  }
+}
+
+function selectCrew() {
+  runCrew.value = "";
+  runSetup.returnValue = "";
+  runSetup.showModal();
+  return new Promise(resolve => {
+    runSetup.addEventListener("close", () => {
+      if (runSetup.returnValue === "start") resolve(runCrew.value);
+      else if (runSetup.returnValue === "skip") resolve("");
+      else resolve(null);
+    }, { once: true });
+  });
+}
 
 function openDatabase() {
   return new Promise((resolve, reject) => {
@@ -540,6 +579,8 @@ function render(pack, entries, cursor = 0) {
   });
   notesNode.replaceChildren(fragment);
   byId("title").textContent = pack.title;
+  byId("crew").hidden = !run.crew;
+  byId("crew").textContent = run.crew ? `Equipaggio ${run.crew}` : "";
   byId("welcome").hidden = true;
   byId("route").hidden = false;
   markConfirmed();
@@ -565,6 +606,9 @@ async function startOffline() {
   }
 }
 
+const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
+byId("home-guide").hidden = standalone || !/iPhone|iPod/.test(navigator.userAgent);
+remote.setAttribute("aria-pressed", String(Boolean(remoteAnchor)));
 input.disabled = true;
 startOffline();
 (async () => {
@@ -588,9 +632,14 @@ input.addEventListener("change", async () => {
   refreshControls();
   try {
     const pack = await readPack(file);
+    const crew = await selectCrew();
+    if (crew === null) {
+      message("");
+      return;
+    }
     const entries = await loadIcons(pack);
     try {
-      const newRun = { id: crypto.randomUUID(), rows: [] };
+      const newRun = { id: crypto.randomUUID(), crew, rows: [] };
       await save(pack, newRun);
       run = newRun;
     } catch (error) {
@@ -628,18 +677,17 @@ remoteSetup.addEventListener("click", event => {
   const width = viewport?.width ?? window.innerWidth;
   if (event.clientX < left || event.clientX >= left + width ||
       event.clientY < top || event.clientY >= top + height) return;
-  remoteAnchor = {
+  saveRemoteCalibration({
     x: event.clientX - left,
-    y: event.clientY - top
-  };
-  remote.setAttribute("aria-pressed", "true");
+    y: event.clientY - top,
+    width: window.innerWidth
+  });
   remoteSetup.close("calibrated");
 });
 remoteSetup.addEventListener("close", () => {
   if (remoteSetup.returnValue === "off") {
-    remoteAnchor = null;
+    saveRemoteCalibration(null);
     remoteReturn.hidden = true;
-    remote.setAttribute("aria-pressed", "false");
     notesNode.style.paddingTop = "";
     notesNode.style.paddingBottom = "";
     selectNote(active, true, false);
@@ -676,7 +724,7 @@ document.addEventListener("click", enableSounds, true);
 document.addEventListener("keydown", event => {
   const enter = event.key === "Enter" || event.key === "Return" ||
     event.code === "Enter" || event.code === "NumpadEnter" || event.keyCode === 13;
-  if (!enter || remoteSetup.open || event.defaultPrevented || event.isComposing ||
+  if (!enter || remoteSetup.open || runSetup.open || event.defaultPrevented || event.isComposing ||
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.target instanceof Element &&
       event.target.closest("button, input, select, textarea, a[href], [contenteditable]")) return;

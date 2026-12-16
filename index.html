@@ -23,12 +23,16 @@
   </header>
   <main>
     <p id="status" role="status" hidden></p>
+    <details id="home-guide" hidden>
+      <summary>Aggiungi RB Reader alla Home</summary>
+      <p>In Safari, tocca <strong>Condividi → Aggiungi alla schermata Home → Aggiungi</strong>. Poi apri RB Reader dalla nuova icona.</p>
+    </details>
     <section id="welcome">
       <h2>Apri un roadbook</h2>
       <p>Scegli il pack ZIP salvato in File. Il giro viene conservato su questo dispositivo.</p>
     </section>
     <section id="route" hidden>
-      <div class="route-header"><h2 id="title"></h2><p id="count"></p></div>
+      <div class="route-header"><h2 id="title"></h2><p id="count"></p><p id="crew" hidden></p></div>
       <div class="route-tools">
         <button id="gps" type="button" aria-pressed="false">Avvia GPS</button>
         <button id="csv" type="button" disabled>Esporta CSV</button>
@@ -37,6 +41,22 @@
       <div id="notes"></div>
     </section>
   </main>
+  <dialog id="run-setup" aria-labelledby="run-setup-title">
+    <form method="dialog">
+      <h2 id="run-setup-title">Nuovo giro</h2>
+      <label for="run-mode">Modalità</label>
+      <select id="run-mode">
+        <option selected>Manuale</option>
+        <option disabled>Automatica</option>
+      </select>
+      <label for="run-crew">Numero equipaggio</label>
+      <input id="run-crew" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" required>
+      <div>
+        <button value="skip" formnovalidate>Salta</button>
+        <button value="start">Inizia</button>
+      </div>
+    </form>
+  </dialog>
   <button id="remote-return" type="button" hidden><span>Torna alla nota</span></button>
   <dialog id="remote-setup" aria-labelledby="remote-title">
     <div>

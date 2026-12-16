@@ -44,6 +44,13 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(16px + e
 #welcome, #status { background: white; border-radius: 12px; padding: 18px; }
 #welcome p { color: var(--muted); line-height: 1.5; margin-top: 8px; }
 #status { margin-bottom: 12px; }
+#home-guide { margin-bottom: 12px; padding: 10px 12px; background: white; border-radius: 9px; }
+#home-guide p { margin-top: 6px; }
+#run-setup { width: min(320px, calc(100% - 32px)); border: 0; border-radius: 12px; }
+#run-setup form { display: grid; gap: 8px; }
+#run-setup :is(input, select) { min-height: 44px; padding: 8px; font: inherit; }
+#run-setup form div { display: flex; justify-content: flex-end; gap: 8px; }
+#run-setup button[value="start"] { background: var(--green); }
 .route-header { padding: 4px 4px 12px; }
 .route-header h2 { font-size: 1.25rem; overflow-wrap: anywhere; }
 #count { color: var(--muted); margin-top: 4px; }
