@@ -1,7 +1,8 @@
 import { readPack } from "./pack.js";
 import { drawTulip, number } from "./tulip.js";
 import { playApproach, playConfirmation, unlockAudio } from "./audio.js";
-import { csvNotes, distanceToNote, isApproaching, notePosition, validationCsv, VALIDATION_RADIUS } from "./validation.js";
+import { bearingToNote, csvNotes, distanceToNote, isApproaching, notePosition, validationCsv, VALIDATION_RADIUS } from "./validation.js";
+import QRCode from "./qr-code.js";
 
 const byId = id => document.getElementById(id);
 const header = document.querySelector("header");
@@ -21,6 +22,13 @@ const remoteOff = byId("remote-off");
 const remoteReturn = byId("remote-return");
 const runSetup = byId("run-setup");
 const runCrew = byId("run-crew");
+const startReader = byId("start-reader");
+const startFeedback = byId("start-feedback");
+const resumePack = byId("resume-pack");
+const pickPack = byId("pick-pack");
+const navigation = byId("navigation");
+const qrButton = byId("show-qr");
+const qrDialog = byId("ranking-qr");
 const kmFormat = new Intl.NumberFormat("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 let database;
@@ -35,6 +43,10 @@ let validating = false;
 let positions = [];
 let csvRoute = [];
 let routeTitle = "";
+let savedSession = null;
+let resumedTrip = 0;
+let headingFix = null;
+let travelBearing = null;
 let csvStatusTimer;
 let trip = 0;
 let tripFix = null;
@@ -116,7 +128,8 @@ function restore() {
     const pack = store.get("pack");
     const cursor = store.get("cursor");
     const savedRun = store.get("validation");
-    return () => ({ pack: pack.result, cursor: cursor.result, savedRun: savedRun.result });
+    const savedTrip = store.get("navigation-trip");
+    return () => ({ pack: pack.result, cursor: cursor.result, savedRun: savedRun.result, savedTrip: savedTrip.result });
   });
 }
 
@@ -125,6 +138,7 @@ function save(pack, newRun) {
     store.put(pack, "pack");
     store.put(0, "cursor");
     store.put(newRun, "validation");
+    store.delete("navigation-trip");
     return () => undefined;
   });
 }
@@ -148,6 +162,7 @@ function saveValidation(row, target) {
       };
       store.put(nextRun, "validation");
       store.put(target, "cursor");
+      store.delete("navigation-trip");
       updated = { run: nextRun, added: true };
     };
     return () => updated;
@@ -155,6 +170,10 @@ function saveValidation(row, target) {
 }
 
 function message(text) {
+  if (startReader.open) {
+    startFeedback.textContent = text;
+    startFeedback.hidden = !text;
+  }
   const box = byId("status");
   box.textContent = text;
   box.hidden = !text;
@@ -195,7 +214,8 @@ function remotePoint() {
 function remoteNoteY(y) {
   const viewport = window.visualViewport;
   const bottom = (viewport?.offsetTop ?? 0) + (viewport?.height ?? window.innerHeight);
-  return Math.max(header.getBoundingClientRect().bottom + 24, Math.min(y, bottom - 24));
+  const top = header.getBoundingClientRect().bottom + 24;
+  return Math.max(top, Math.min(y, bottom - navigation.offsetHeight - 24));
 }
 
 function remoteNoteIndex() {
@@ -218,7 +238,8 @@ function updateRemoteReturn() {
   const { x, y } = remotePoint();
   const box = card.getBoundingClientRect();
   const direct = x >= box.left && x < box.right &&
-    y > header.getBoundingClientRect().bottom && isNearCardMiddle(box, y);
+    y > header.getBoundingClientRect().bottom && y < navigation.getBoundingClientRect().top &&
+    isNearCardMiddle(box, y);
   const visible = x >= 0 && x < window.innerWidth && y >= 0 && y < window.innerHeight;
   const label = isNearCardMiddle(box, remoteNoteY(y)) && positions[index] ? "Convalida nota" : "Torna alla nota";
   remoteReturn.style.left = `${Math.max(77, Math.min(x, window.innerWidth - 77))}px`;
@@ -295,6 +316,10 @@ function refreshControls() {
   const nextIndex = nextValidationIndex();
   const busy = loading || validating;
   csv.disabled = busy || !run.rows.length;
+  qrButton.hidden = nextIndex < cards.length;
+  qrButton.disabled = busy;
+  byId("new-pack").disabled = busy;
+  updateNavigation(nextIndex);
   gps.disabled = busy;
   gps.setAttribute("aria-pressed", String(gpsEnabled));
   gps.textContent = gpsEnabled ? "Ferma GPS" : "Avvia GPS";
@@ -331,10 +356,62 @@ function refreshControls() {
   offline.hidden = Boolean(status);
 }
 
+function updateNavigation(nextIndex) {
+  const fix = locationFix;
+  const last = run.rows.at(-1);
+  const partial = (resumedTrip + trip) / 1000;
+  const total = (last ? csvRoute[last.index]?.prog ?? 0 : 0) + partial;
+  byId("odo-total").textContent = kmFormat.format(total);
+  byId("odo-partial").textContent = kmFormat.format(partial);
+  byId("gps-bearing").textContent = fix && travelBearing !== null ? bearing(travelBearing) : "—";
+  const speed = Number.isFinite(fix?.speed) && fix.speed >= 0 ? Math.round(fix.speed * 3.6) : "—";
+  const leg = nextIndex < cards.length ? csvRoute[nextIndex] : null;
+  const cap = leg?.capBearing != null;
+  byId("gps-line").hidden = cap;
+  byId("cap-line").hidden = !cap;
+  if (cap) {
+    byId("cap-bearing").textContent = bearing(leg.capBearing);
+    byId("cap-speed").textContent = `${speed} km/h`;
+    const remaining = fix && leg.cap ? distanceToNote(fix, leg.cap)
+      : leg.capKm !== null ? Math.max(0, leg.capKm - partial) * 1000 : null;
+    byId("cap-distance").textContent = remaining === null ? "—" : `${Math.round(remaining)} m`;
+    const arrow = byId("cap-arrow");
+    const target = fix && leg.cap ? bearingToNote(fix, leg.cap) : leg.capBearing;
+    const hasDirection = fix && travelBearing !== null && remaining !== 0;
+    arrow.textContent = hasDirection ? "↑" : "—";
+    arrow.style.transform = hasDirection ? `rotate(${target - travelBearing}deg)` : "";
+  } else {
+    byId("gps-lat").textContent = fix ? fix.lat.toFixed(5) : "—";
+    byId("gps-lon").textContent = fix ? fix.lon.toFixed(5) : "—";
+    byId("gps-speed").textContent = speed;
+  }
+}
+
+function saveNavigationTrip() {
+  const id = run.id;
+  const index = run.rows.at(-1)?.index;
+  const meters = resumedTrip + trip;
+  void storage("readwrite", store => {
+    const request = store.get("validation");
+    request.onsuccess = () => {
+      if (request.result?.id === id && request.result?.rows.at(-1)?.index === index) {
+        store.put(meters, "navigation-trip");
+      }
+    };
+    return () => undefined;
+  }).catch(() => {});
+}
+
 function receiveFix(position) {
-  const { latitude, longitude, accuracy, speed } = position.coords;
+  const { latitude, longitude, accuracy, speed, heading } = position.coords;
   clearTimeout(fixTimer);
-  locationFix = { lat: latitude, lon: longitude, accuracy };
+  locationFix = { lat: latitude, lon: longitude, accuracy, speed };
+  if (accuracy <= 25) {
+    const moved = headingFix && distanceToNote(headingFix, locationFix) >= 5;
+    if (Number.isFinite(heading) && heading >= 0) travelBearing = heading;
+    else if (moved) travelBearing = bearingToNote(headingFix, locationFix);
+    if (!headingFix || moved) headingFix = locationFix;
+  }
   const pending = nextValidationIndex();
   if (positions[pending]) {
     if (pending !== tripTarget) {
@@ -350,6 +427,7 @@ function receiveFix(position) {
       if (!tripFix || meters >= 5) {
         trip += meters;
         tripFix = locationFix;
+        if (meters > 0) saveNavigationTrip();
       }
     }
     if (Number.isFinite(speed)) peakSpeed = Math.max(peakSpeed, speed * 3.6);
@@ -379,6 +457,8 @@ function loseFix(error) {
 
 function interruptTrip() {
   tripFix = null;
+  headingFix = null;
+  travelBearing = null;
   tripInterrupted ||= run.rows.length > 0;
 }
 
@@ -466,6 +546,7 @@ async function validateNote(index) {
     if (result.added) {
       playConfirmation();
       trip = 0;
+      resumedTrip = 0;
       tripFix = fix.accuracy <= 25 ? fix : null;
       tripInterrupted = false;
       if (report.speedLimit !== closedLimit || index !== tripTarget) peakSpeed = 0;
@@ -522,7 +603,7 @@ function loadIcons(pack) {
   return Promise.all([...pack.icons].map(async ([name, blob]) => [name, await loadIcon(blob)]));
 }
 
-function render(pack, entries, cursor = 0) {
+function render(pack, entries, cursor = 0, savedTrip = 0) {
   for (const asset of iconAssets.values()) URL.revokeObjectURL(asset.url);
   iconAssets = new Map(entries);
   const fragment = document.createDocumentFragment();
@@ -530,6 +611,7 @@ function render(pack, entries, cursor = 0) {
   csvRoute = csvNotes(pack.notes);
   routeTitle = pack.title;
   trip = 0;
+  resumedTrip = Number.isFinite(savedTrip) && savedTrip >= 0 ? savedTrip : 0;
   tripFix = null;
   tripInterrupted = run.rows.length > 0;
   tripTarget = -1;
@@ -581,8 +663,9 @@ function render(pack, entries, cursor = 0) {
   byId("title").textContent = pack.title;
   byId("crew").hidden = !run.crew;
   byId("crew").textContent = run.crew ? `Equipaggio ${run.crew}` : "";
-  byId("welcome").hidden = true;
   byId("route").hidden = false;
+  byId("trip-bar").hidden = false;
+  navigation.hidden = false;
   markConfirmed();
   selectNote(cursor, cursor > 0 || remoteAnchor !== null, false);
 }
@@ -606,6 +689,61 @@ async function startOffline() {
   }
 }
 
+function choosePack(session) {
+  savedSession = session;
+  const hasPack = Boolean(session?.pack);
+  byId("start-title").textContent = hasPack ? "RB Reader" : "Apri un roadbook";
+  byId("saved-title").textContent = hasPack ? session.pack.title : "";
+  byId("saved-title").hidden = !hasPack;
+  resumePack.hidden = !hasPack;
+  pickPack.textContent = hasPack ? "NEW" : "Carica ZIP";
+  if (!startReader.open) startReader.showModal();
+}
+
+startReader.addEventListener("cancel", event => event.preventDefault());
+pickPack.addEventListener("click", () => input.click());
+byId("new-pack").addEventListener("click", () => input.click());
+resumePack.addEventListener("click", async () => {
+  resumePack.disabled = pickPack.disabled = true;
+  try {
+    const { pack, cursor, savedRun, savedTrip } = savedSession;
+    const entries = await loadIcons(pack);
+    if (savedRun) run = savedRun;
+    startReader.close();
+    message("");
+    render(pack, entries, cursor, savedTrip);
+  } catch {
+    choosePack(savedSession);
+    message("Impossibile riprendere il giro salvato.");
+  } finally {
+    resumePack.disabled = pickPack.disabled = false;
+  }
+});
+
+qrButton.addEventListener("click", () => {
+  const meta = validationCsv(run, csvRoute).split("\n", 1)[0];
+  const qr = new QRCode(-1, 0); // Error correction M, as in Android.
+  qr.addData(meta);
+  qr.make();
+  const canvas = byId("qr-image");
+  const size = qr.getModuleCount();
+  const scale = 8;
+  const margin = 4;
+  canvas.width = canvas.height = (size + margin * 2) * scale;
+  const context = canvas.getContext("2d");
+  context.fillStyle = "#fff";
+  context.fillRect(0, 0, canvas.width, canvas.height);
+  context.fillStyle = "#000";
+  for (let row = 0; row < size; row++) {
+    for (let column = 0; column < size; column++) {
+      if (qr.isDark(row, column)) {
+        context.fillRect((column + margin) * scale, (row + margin) * scale, scale, scale);
+      }
+    }
+  }
+  qrDialog.showModal();
+});
+
 const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 byId("home-guide").hidden = standalone || !/iPhone|iPod/.test(navigator.userAgent);
 remote.setAttribute("aria-pressed", String(Boolean(remoteAnchor)));
@@ -614,9 +752,7 @@ startOffline();
 (async () => {
   try {
     database = await openDatabase();
-    const { pack, cursor, savedRun } = await restore();
-    if (savedRun) run = savedRun;
-    if (pack) render(pack, await loadIcons(pack), cursor);
+    choosePack(await restore());
     input.disabled = false;
   } catch {
     message("Impossibile accedere allo spazio per salvare il giro su questo dispositivo.");
@@ -628,11 +764,19 @@ input.addEventListener("change", async () => {
   if (!file || loading || validating) return;
   loading = true;
   input.disabled = true;
+  resumePack.disabled = pickPack.disabled = true;
   message("Apertura del roadbook…");
   refreshControls();
   try {
     const pack = await readPack(file);
-    const crew = await selectCrew();
+    const wasChoosing = startReader.open;
+    if (wasChoosing) startReader.close();
+    let crew;
+    try {
+      crew = await selectCrew();
+    } finally {
+      if (wasChoosing) choosePack(savedSession);
+    }
     if (crew === null) {
       message("");
       return;
@@ -646,6 +790,7 @@ input.addEventListener("change", async () => {
       for (const [, asset] of entries) URL.revokeObjectURL(asset.url);
       throw error;
     }
+    if (startReader.open) startReader.close();
     render(pack, entries);
     input.blur();
     if (remoteAnchor === null) window.scrollTo(0, 0);
@@ -657,6 +802,7 @@ input.addEventListener("change", async () => {
   } finally {
     input.value = "";
     input.disabled = false;
+    resumePack.disabled = pickPack.disabled = false;
     loading = false;
     refreshControls();
   }
@@ -724,7 +870,7 @@ document.addEventListener("click", enableSounds, true);
 document.addEventListener("keydown", event => {
   const enter = event.key === "Enter" || event.key === "Return" ||
     event.code === "Enter" || event.code === "NumpadEnter" || event.keyCode === 13;
-  if (!enter || remoteSetup.open || runSetup.open || event.defaultPrevented || event.isComposing ||
+  if (!enter || remoteSetup.open || runSetup.open || startReader.open || qrDialog.open || event.defaultPrevented || event.isComposing ||
       event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
   if (event.target instanceof Element &&
       event.target.closest("button, input, select, textarea, a[href], [contenteditable]")) return;

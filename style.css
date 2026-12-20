@@ -18,14 +18,12 @@ header {
   background: var(--dark);
   color: white;
   padding: calc(12px + env(safe-area-inset-top)) max(16px, env(safe-area-inset-right)) 12px max(16px, env(safe-area-inset-left));
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
+  display: grid;
+  gap: 8px;
 }
 h1 { font-size: 1.3rem; }
 #offline, #gps-status { color: #d3e2d9; font-size: .875rem; margin-top: 3px; }
-.import, button {
+button {
   position: relative;
   min-height: 48px;
   border: 0;
@@ -37,16 +35,36 @@ h1 { font-size: 1.3rem; }
   font-weight: 700;
   cursor: pointer;
 }
-.import { flex: 0 0 auto; color: var(--dark); background: var(--green); }
-.import input { position: absolute; inset: 0; width: 100%; opacity: 0; cursor: inherit; }
-.import:focus-within, button:focus-visible { outline: 3px solid #1979bf; outline-offset: 3px; }
-main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(16px + env(safe-area-inset-bottom)); }
-#welcome, #status { background: white; border-radius: 12px; padding: 18px; }
-#welcome p { color: var(--muted); line-height: 1.5; margin-top: 8px; }
+button:focus-visible { outline: 3px solid #1979bf; outline-offset: 3px; }
+main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(92px + env(safe-area-inset-bottom)); }
+#status { background: white; border-radius: 12px; padding: 18px; }
 #status { margin-bottom: 12px; }
 #home-guide { margin-bottom: 12px; padding: 10px 12px; background: white; border-radius: 9px; }
 #home-guide p { margin-top: 6px; }
-#run-setup { width: min(320px, calc(100% - 32px)); border: 0; border-radius: 12px; }
+#run-setup, #start-reader, #ranking-qr {
+  width: min(360px, calc(100% - 32px));
+  border: 0;
+  border-radius: 12px;
+}
+#start-reader::backdrop, #ranking-qr::backdrop { background: #172623ad; }
+#start-reader p { margin-top: 8px; overflow-wrap: anywhere; }
+.dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.dialog-actions button { flex: 1; background: #edf1ee; color: var(--dark); }
+.dialog-actions button:first-child { background: var(--green); }
+#qr-image { display: block; width: min(100%, 280px); height: auto; margin: 8px auto; image-rendering: pixelated; }
+.nav-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: center; text-align: center; gap: 5px; }
+.nav-grid small { display: block; font-size: .73rem; color: #d3e2d9; }
+.nav-grid strong { display: block; font-size: clamp(.85rem, 3.8vw, 1.25rem); }
+#navigation {
+  position: fixed;
+  inset: auto 0 0;
+  z-index: 1;
+  padding: 6px max(10px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
+  background: var(--dark);
+  color: white;
+}
+#navigation .nav-grid { max-width: 760px; min-height: 62px; margin: auto; }
+#cap-arrow { color: var(--green); font-size: 2rem; line-height: 1.05; }
 #run-setup form { display: grid; gap: 8px; }
 #run-setup :is(input, select) { min-height: 44px; padding: 8px; font: inherit; }
 #run-setup form div { display: flex; justify-content: flex-end; gap: 8px; }
@@ -114,7 +132,7 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(16px + e
 button:disabled { opacity: .43; cursor: default; }
 #csv-notice {
   position: fixed;
-  inset: auto 16px calc(16px + env(safe-area-inset-bottom));
+  inset: auto 16px calc(84px + env(safe-area-inset-bottom));
   z-index: 2;
   display: flex;
   align-items: center;

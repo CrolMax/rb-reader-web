@@ -24,6 +24,15 @@ export function distanceToNote(position, note) {
   return 12742017.6 * Math.asin(Math.sqrt(Math.min(1, a)));
 }
 
+export function bearingToNote(position, note) {
+  const from = position.lat * RADIANS;
+  const to = note.lat * RADIANS;
+  const lon = longitudeDelta(position.lon, note.lon) * RADIANS;
+  const y = Math.sin(lon) * Math.cos(to);
+  const x = Math.cos(from) * Math.sin(to) - Math.sin(from) * Math.cos(to) * Math.cos(lon);
+  return (Math.atan2(y, x) / RADIANS + 360) % 360;
+}
+
 export function isApproaching(position, note, previous, distance) {
   if (distance > VALIDATION_RADIUS) return false;
   if (!previous) return true;
@@ -70,7 +79,7 @@ export function csvNotes(notes) {
     return {
       parz: number(note.parz, note.km_parz),
       prog: number(note.prog, note.km_prog),
-      cap, target, limit, speedLimit
+      cap, capBearing, capKm: number(previous?.cap_km), target, limit, speedLimit
     };
   });
 }

@@ -19,28 +19,57 @@
       <p id="offline" role="status">Preparazione per l’uso offline…</p>
       <p id="gps-status" role="status" hidden></p>
     </div>
-    <label class="import">Apri ZIP<input id="pack" type="file" accept=".zip,application/zip"></label>
+    <div id="trip-bar" class="nav-grid" hidden>
+      <div><small>Totale · km</small><strong id="odo-total">0,00</strong></div>
+      <div><small>Bearing</small><strong id="gps-bearing">—</strong></div>
+      <div><small>Parziale · km</small><strong id="odo-partial">0,00</strong></div>
+    </div>
   </header>
+  <input id="pack" type="file" accept=".zip,application/zip" hidden>
   <main>
     <p id="status" role="status" hidden></p>
     <details id="home-guide" hidden>
       <summary>Aggiungi RB Reader alla Home</summary>
       <p>In Safari, tocca <strong>Condividi → Aggiungi alla schermata Home → Aggiungi</strong>. Poi apri RB Reader dalla nuova icona.</p>
     </details>
-    <section id="welcome">
-      <h2>Apri un roadbook</h2>
-      <p>Scegli il pack ZIP salvato in File. Il giro viene conservato su questo dispositivo.</p>
-    </section>
     <section id="route" hidden>
       <div class="route-header"><h2 id="title"></h2><p id="count"></p><p id="crew" hidden></p></div>
       <div class="route-tools">
         <button id="gps" type="button" aria-pressed="false">Avvia GPS</button>
         <button id="csv" type="button" disabled>Esporta CSV</button>
+        <button id="show-qr" type="button" hidden>Mostra QR</button>
         <button id="remote" type="button" aria-pressed="false">RB Remote</button>
+        <button id="new-pack" type="button">NEW</button>
       </div>
       <div id="notes"></div>
     </section>
   </main>
+  <footer id="navigation" hidden>
+    <div id="gps-line" class="nav-grid">
+      <div><small>Latitudine</small><strong id="gps-lat">—</strong></div>
+      <div><small>km/h</small><strong id="gps-speed">—</strong></div>
+      <div><small>Longitudine</small><strong id="gps-lon">—</strong></div>
+    </div>
+    <div id="cap-line" class="nav-grid" hidden>
+      <div><small>CAP</small><strong id="cap-bearing">—</strong></div>
+      <div><small id="cap-speed">— km/h</small><strong id="cap-arrow" aria-label="Direzione da seguire">↑</strong></div>
+      <div><small>Al CAP</small><strong id="cap-distance">—</strong></div>
+    </div>
+  </footer>
+  <dialog id="start-reader" aria-labelledby="start-title">
+    <h2 id="start-title">Apri un roadbook</h2>
+    <p id="saved-title" hidden></p>
+    <p id="start-feedback" role="status" hidden></p>
+    <div class="dialog-actions">
+      <button id="resume-pack" type="button" hidden>RESUME</button>
+      <button id="pick-pack" type="button">Carica ZIP</button>
+    </div>
+  </dialog>
+  <dialog id="ranking-qr" aria-labelledby="qr-title">
+    <h2 id="qr-title">QR per RB Ranking</h2>
+    <canvas id="qr-image" aria-label="Codice QR dei risultati"></canvas>
+    <form method="dialog" class="dialog-actions"><button>Chiudi</button></form>
+  </dialog>
   <dialog id="run-setup" aria-labelledby="run-setup-title">
     <form method="dialog">
       <h2 id="run-setup-title">Nuovo giro</h2>
@@ -52,6 +81,7 @@
       <label for="run-crew">Numero equipaggio</label>
       <input id="run-crew" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" required>
       <div>
+        <button value="cancel" formnovalidate>Annulla</button>
         <button value="skip" formnovalidate>Salta</button>
         <button value="start">Inizia</button>
       </div>
