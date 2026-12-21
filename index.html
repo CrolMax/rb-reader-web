@@ -51,9 +51,13 @@
       <div><small>Longitudine</small><strong id="gps-lon">—</strong></div>
     </div>
     <div id="cap-line" class="nav-grid" hidden>
-      <div><small>CAP</small><strong id="cap-bearing">—</strong></div>
-      <div><small id="cap-speed">— km/h</small><strong id="cap-arrow" aria-label="Direzione da seguire">↑</strong></div>
-      <div><small>Al CAP</small><strong id="cap-distance">—</strong></div>
+      <strong id="cap-bearing" aria-label="Bearing CAP">—</strong>
+      <strong id="cap-speed">— km/h</strong>
+      <strong id="cap-distance" aria-label="Distanza al CAP">—</strong>
+      <div class="cap-direction">
+        <span id="cap-arrow" role="img" aria-label="Direzione da seguire" hidden></span>
+        <span id="cap-no-heading">—</span>
+      </div>
     </div>
   </footer>
   <dialog id="start-reader" aria-labelledby="start-title">

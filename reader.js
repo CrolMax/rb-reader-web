@@ -66,6 +66,7 @@ let gpsError = "";
 let validationFeedback = "";
 let fixTimer;
 let pendingIndex = -1;
+let followingWarningIndex = -1;
 let lastApproachSound = -1;
 const FIX_AGE_MS = 15000;
 const GPS_OPTIONS = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
@@ -312,6 +313,13 @@ function tapNote(index) {
   }
 }
 
+function nearNote(index) {
+  const target = positions[index];
+  return Boolean(locationFix && target && isApproaching(
+    locationFix, target, positions[index - 1], distanceToNote(locationFix, target)
+  ));
+}
+
 function refreshControls() {
   if (!cards.length) return;
   scheduleRemoteReturn();
@@ -326,21 +334,33 @@ function refreshControls() {
   gps.setAttribute("aria-pressed", String(gpsEnabled));
   gps.textContent = gpsEnabled ? "Ferma GPS" : "Avvia GPS";
 
-  const previous = cards[pendingIndex];
-  if (pendingIndex !== nextIndex && previous && previous.dataset.validation !== "confirmed") {
-    delete previous.dataset.validation;
+  for (const index of [pendingIndex, followingWarningIndex]) {
+    const card = cards[index];
+    if (card && card.dataset.validation !== "confirmed") delete card.dataset.validation;
   }
   pendingIndex = nextIndex;
+  followingWarningIndex = -1;
+  let approachIndex = -1;
   const pending = cards[pendingIndex];
   if (pending) {
-    const target = positions[pendingIndex];
-    const near = locationFix && target && isApproaching(
-      locationFix, target, positions[pendingIndex - 1], distanceToNote(locationFix, target)
-    );
-    pending.dataset.validation = near ? "near" : "next";
-    if (near && !busy && nextIndex !== lastApproachSound && playApproach()) {
-      lastApproachSound = nextIndex;
+    const near = nearNote(nextIndex);
+    const expectedKm = csvRoute[nextIndex]?.parz;
+    // Measure overrun from the previous confirmed note, as in Reader Android.
+    const lateMeters = expectedKm == null ? 0
+      : Math.round(resumedTrip + trip) - Math.round(expectedKm * 1000);
+    const missed = !near && lateMeters > 30;
+    pending.dataset.validation = near ? "near" : missed ? "missed"
+      : lateMeters > 10 ? "late" : "next";
+    if (near) approachIndex = nextIndex;
+    if (missed && cards[nextIndex + 1] && nearNote(nextIndex + 1)) {
+      followingWarningIndex = nextIndex + 1;
+      cards[followingWarningIndex].dataset.validation = "near";
+      approachIndex = followingWarningIndex;
     }
+  }
+  if (approachIndex !== lastApproachSound) {
+    lastApproachSound = -1;
+    if (approachIndex >= 0 && !busy && playApproach()) lastApproachSound = approachIndex;
   }
 
   let status = "";
@@ -369,6 +389,7 @@ function updateNavigation(nextIndex) {
   const speed = Number.isFinite(fix?.speed) && fix.speed >= 0 ? Math.round(fix.speed * 3.6) : "—";
   const leg = nextIndex < cards.length ? csvRoute[nextIndex] : null;
   const cap = leg?.capBearing != null;
+  navigation.classList.toggle("cap-mode", cap);
   byId("gps-line").hidden = cap;
   byId("cap-line").hidden = !cap;
   if (cap) {
@@ -380,7 +401,8 @@ function updateNavigation(nextIndex) {
     const arrow = byId("cap-arrow");
     const target = fix && leg.cap ? bearingToNote(fix, leg.cap) : leg.capBearing;
     const hasDirection = fix && travelBearing !== null && remaining !== 0;
-    arrow.textContent = hasDirection ? "↑" : "—";
+    arrow.hidden = !hasDirection;
+    byId("cap-no-heading").hidden = hasDirection;
     arrow.style.transform = hasDirection ? `rotate(${target - travelBearing}deg)` : "";
   } else {
     byId("gps-lat").textContent = fix ? fix.lat.toFixed(5) : "—";
@@ -656,6 +678,7 @@ function render(pack, entries, cursor = 0, savedTrip = 0) {
   csvReady(false);
   validationLabels = [];
   pendingIndex = -1;
+  followingWarningIndex = -1;
   lastApproachSound = -1;
   cards = pack.notes.map((note, index) => {
     const card = append(fragment, "article", "note");

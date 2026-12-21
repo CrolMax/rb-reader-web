@@ -14,7 +14,7 @@ export async function unlockAudio() {
   }
 }
 
-function play(frequencies, duration, gap = 0) {
+function play(frequencies, duration, gap = 0, volume = 0.25, type = "sine") {
   if (context?.state !== "running" || document.hidden) return false;
   const start = Math.max(context.currentTime, availableAt);
   try {
@@ -22,9 +22,10 @@ function play(frequencies, duration, gap = 0) {
       const time = start + index * (duration + gap);
       const oscillator = context.createOscillator();
       const gain = context.createGain();
+      oscillator.type = type;
       oscillator.frequency.value = frequency;
       gain.gain.setValueAtTime(0, time);
-      gain.gain.linearRampToValueAtTime(0.25, time + 0.012);
+      gain.gain.linearRampToValueAtTime(volume, time + 0.012);
       gain.gain.linearRampToValueAtTime(0, time + duration);
       oscillator.connect(gain);
       gain.connect(context.destination);
@@ -42,5 +43,5 @@ function play(frequencies, duration, gap = 0) {
   }
 }
 
-export const playApproach = () => play([660], 0.18);
+export const playApproach = () => play([740, 740], 0.14, 0.07, 0.55, "triangle");
 export const playConfirmation = () => play([880, 1175], 0.11, 0.045);
