@@ -185,7 +185,7 @@ function message(text) {
 function csvReady(show = true) {
   clearTimeout(csvStatusTimer);
   csvNotice.hidden = !show;
-  csvStatus.textContent = show ? "CSV generato." : "";
+  csvStatus.textContent = show ? "Cerca il CSV in Download." : "";
   if (show) csvStatusTimer = setTimeout(() => csvReady(false), 7000);
 }
 
@@ -567,6 +567,7 @@ async function validateNote(index) {
   message("");
   validationFeedback = "";
   refreshControls();
+  let finishedNow = false;
   try {
     const fix = await currentFix();
     if (!fix) return;
@@ -612,7 +613,7 @@ async function validateNote(index) {
       if (focusOnNote) cards[following].focus({ preventScroll: true });
       if (index === cards.length - 1) {
         validationFeedback = "Ultima nota convalidata. Giro concluso.";
-        csvReady();
+        finishedNow = true;
       }
     } else {
       validationFeedback = "Questa nota è già stata superata in un’altra scheda.";
@@ -624,25 +625,28 @@ async function validateNote(index) {
     input.disabled = false;
     refreshControls();
   }
-}
-
-async function exportCsv() {
-  if (!run.rows.length) return;
-  const name = routeTitle.replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").trim().slice(0, 100) || "Roadbook";
-  const file = new File([validationCsv(run, csvRoute)], `RB_${name}.csv`, { type: "text/csv" });
-  const share = { files: [file] };
-  if (navigator.canShare?.(share)) {
+  if (finishedNow) {
     try {
-      await navigator.share(share);
-      return;
-    } catch (error) {
-      if (error.name === "AbortError") return;
+      exportCsv();
+      csvReady();
+    } catch {
+      message("Avvio del download non riuscito. Riprova con Scarica CSV.");
     }
   }
-  const url = URL.createObjectURL(file);
+}
+
+function exportCsv() {
+  if (!run.rows.length) return;
+  const name = routeTitle.replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").trim().slice(0, 100) || "Roadbook";
+  const contents = validationCsv(run, csvRoute);
+  const meta = contents.split("\n", 1)[0];
+  const team = meta.slice(0, 3);
+  const date = meta.slice(7, 9) + meta.slice(5, 7) + meta.slice(3, 5);
+  const time = meta.slice(9, 15);
+  const url = URL.createObjectURL(new Blob([contents], { type: "text/csv" }));
   const link = append(document.body, "a");
   link.href = url;
-  link.download = file.name;
+  link.download = `RB_Web_${name}_T${team}_20${date}-${time}.csv`;
   link.click();
   link.remove();
   setTimeout(() => URL.revokeObjectURL(url), 30000);
