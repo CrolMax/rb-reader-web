@@ -58,6 +58,8 @@ let peakSpeed = 0;
 let validationLabels = [];
 let run = { id: null, rows: [] };
 let gpsEnabled = false;
+let screenLock = null;
+let requestingScreenLock = false;
 let watchId = null;
 let locationFix = null;
 let gpsError = "";
@@ -195,8 +197,8 @@ function append(parent, tag, className, value) {
 }
 
 function distance(parent, value, label) {
-  append(parent, "strong", "", value === null ? "—" : kmFormat.format(value));
-  append(parent, "small", "", label);
+  const field = append(parent, "strong", "", value === null ? "—" : kmFormat.format(value));
+  field.setAttribute("aria-label", `${label}: ${field.textContent}`);
 }
 
 function bearing(value) {
@@ -451,6 +453,7 @@ function loseFix(error) {
   if (error.code === 1) {
     stopWatch();
     gpsEnabled = false;
+    void updateScreenLock();
   }
   refreshControls();
 }
@@ -476,6 +479,36 @@ function stopWatch() {
   interruptTrip();
 }
 
+function needsScreenLock() {
+  return gpsEnabled && !document.hidden && nextValidationIndex() < cards.length;
+}
+
+async function updateScreenLock() {
+  if (!needsScreenLock()) {
+    const lock = screenLock;
+    screenLock = null;
+    if (lock && !lock.released) await lock.release().catch(() => {});
+    return;
+  }
+  if (!navigator.wakeLock || (screenLock && !screenLock.released) || requestingScreenLock) return;
+  requestingScreenLock = true;
+  try {
+    const lock = await navigator.wakeLock.request("screen");
+    if (!needsScreenLock()) {
+      await lock.release();
+      return;
+    }
+    screenLock = lock;
+    lock.addEventListener("release", () => {
+      if (screenLock === lock) screenLock = null;
+    }, { once: true });
+  } catch {
+    // The browser or system can decline a screen wake lock.
+  } finally {
+    requestingScreenLock = false;
+  }
+}
+
 function enableGps() {
   if (!navigator.geolocation) {
     gpsError = "GPS non disponibile in questo browser.";
@@ -484,6 +517,7 @@ function enableGps() {
   }
   gpsEnabled = true;
   startWatch();
+  void updateScreenLock();
   refreshControls();
   return true;
 }
@@ -542,6 +576,7 @@ async function validateNote(index) {
       return;
     }
     run = result.run;
+    if (nextValidationIndex() >= cards.length) void updateScreenLock();
     markConfirmed();
     if (result.added) {
       playConfirmation();
@@ -641,7 +676,8 @@ function render(pack, entries, cursor = 0, savedTrip = 0) {
     const metrics = append(card, "div", "metrics");
     const noteNumber = number(note.num) ?? index + 1;
     card.dataset.note = String(noteNumber);
-    append(metrics, "p", "note-num", `Nota ${noteNumber}`);
+    const badge = append(metrics, "p", "note-num", String(noteNumber));
+    badge.setAttribute("aria-label", `Nota ${noteNumber}`);
     distance(metrics, number(note.prog, note.km_prog), "km totali");
     distance(metrics, number(note.parz, note.km_parz), "km parziali");
     const cap = number(note.cap, note.cap_small, note.cap_hdr);
@@ -668,6 +704,7 @@ function render(pack, entries, cursor = 0, savedTrip = 0) {
   navigation.hidden = false;
   markConfirmed();
   selectNote(cursor, cursor > 0 || remoteAnchor !== null, false);
+  void updateScreenLock();
 }
 
 async function startOffline() {
@@ -892,10 +929,12 @@ gps.addEventListener("click", event => {
   gpsEnabled = false;
   gpsError = "";
   stopWatch();
+  void updateScreenLock();
   refreshControls();
 });
 document.addEventListener("visibilitychange", () => {
   if (document.hidden) stopWatch();
   else startWatch();
+  void updateScreenLock();
   refreshControls();
 });
