@@ -702,12 +702,14 @@ function render(pack, entries, cursor = 0, savedTrip = 0) {
       }
     });
     const metrics = append(card, "div", "metrics");
+    const partialKm = csvRoute[index].parz;
+    if ((partialKm ?? 0) <= 0.25) metrics.classList.add("metrics-close");
     const noteNumber = number(note.num) ?? index + 1;
     card.dataset.note = String(noteNumber);
     const badge = append(metrics, "p", "note-num", String(noteNumber));
     badge.setAttribute("aria-label", `Nota ${noteNumber}`);
     distance(metrics, number(note.prog, note.km_prog), "km totali");
-    distance(metrics, number(note.parz, note.km_parz), "km parziali");
+    distance(metrics, partialKm, "km parziali");
     const cap = number(note.cap, note.cap_small, note.cap_hdr);
     if (!note.hide_cap_btm && cap !== null) append(metrics, "p", "cap-small", bearing(cap));
     const label = append(metrics, "span", "note-validation", "Convalidata");

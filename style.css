@@ -134,6 +134,7 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(110px + 
 .note[data-validation="confirmed"] .tulip { background: transparent; }
 .note-validation { display: block; color: #35562a; font-size: .75rem; }
 .metrics { display: grid; align-content: center; gap: 3px; }
+.metrics-close { align-self: stretch; background: #cde9ff; border-radius: 6px; padding: 2px; }
 .note-num { grid-row: 3; justify-self: end; padding: 1px 5px; border: 1px solid currentColor; border-radius: 4px; font-size: .875rem; line-height: 1.2; color: var(--muted); }
 .metrics strong { display: block; font-size: clamp(.95rem, 5.3vw, 1.55rem); line-height: 1.14; }
 .metrics strong:first-of-type { grid-row: 1; font-size: clamp(1.05rem, 6.5vw, 1.95rem); }
