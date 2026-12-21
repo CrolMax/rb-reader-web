@@ -632,6 +632,7 @@ async function validateNote(index) {
     } catch {
       message("Avvio del download non riuscito. Riprova con Scarica CSV.");
     }
+    showRankingQr();
   }
 }
 
@@ -756,7 +757,7 @@ async function startOffline() {
 function choosePack(session) {
   savedSession = session;
   const hasPack = Boolean(session?.pack);
-  byId("start-title").textContent = hasPack ? "RB Reader" : "Apri un roadbook";
+  byId("start-title").textContent = hasPack ? "RB Reader Web" : "Apri un roadbook";
   byId("saved-title").textContent = hasPack ? session.pack.title : "";
   byId("saved-title").hidden = !hasPack;
   resumePack.hidden = !hasPack;
@@ -784,7 +785,8 @@ resumePack.addEventListener("click", async () => {
   }
 });
 
-qrButton.addEventListener("click", () => {
+function showRankingQr() {
+  if (!run.rows.length || nextValidationIndex() < cards.length || qrDialog.open) return;
   const meta = validationCsv(run, csvRoute).split("\n", 1)[0];
   const qr = new QRCode(-1, 0); // Error correction M, as in Android.
   qr.addData(meta);
@@ -805,8 +807,13 @@ qrButton.addEventListener("click", () => {
       }
     }
   }
+  const save = byId("save-qr");
+  save.href = canvas.toDataURL("image/png");
+  save.download = `RB_Web_QR_T${meta.slice(0, 3)}_20${meta.slice(7, 9)}${meta.slice(5, 7)}${meta.slice(3, 5)}-${meta.slice(9, 15)}.png`;
   qrDialog.showModal();
-});
+}
+
+qrButton.addEventListener("click", showRankingQr);
 
 const standalone = navigator.standalone || matchMedia("(display-mode: standalone)").matches;
 byId("home-guide").hidden = standalone || !/iPhone|iPod/.test(navigator.userAgent);

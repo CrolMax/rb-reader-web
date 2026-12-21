@@ -160,3 +160,18 @@ button:disabled { opacity: .43; cursor: default; }
 }
 #csv-save { background: var(--green); color: var(--dark); }
 body:has(.cap-mode) #csv-notice { bottom: calc(102px + env(safe-area-inset-bottom)); }
+#ranking-qr #qr-image {
+  width: min(100%, 280px, max(110px, calc(100vh - 135px)));
+  width: min(100%, 280px, max(110px, calc(100dvh - 135px)));
+}
+#save-qr {
+  display: grid;
+  place-items: center;
+  flex: 1;
+  border-radius: 9px;
+  padding: 8px 14px;
+  background: var(--green);
+  color: var(--dark);
+  text-align: center;
+  font-weight: 700;
+}

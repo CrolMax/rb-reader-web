@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "RB Reader",
-  "short_name": "RB Reader",
+  "name": "RB Reader Web",
+  "short_name": "RB Reader Web",
   "lang": "it",
   "start_url": "./",
   "scope": "./",

@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#172623">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <title>RB Reader</title>
+  <title>RB Reader Web</title>
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="apple-touch-icon" href="./icon-192.png">
   <link rel="icon" href="./icon-192.png">
@@ -15,7 +15,7 @@
 <body>
   <header>
     <div>
-      <h1>RB Reader</h1>
+      <h1>RB Reader Web</h1>
       <p id="offline" role="status">Preparazione per l’uso offline…</p>
       <p id="gps-status" role="status" hidden></p>
     </div>
@@ -29,8 +29,8 @@
   <main>
     <p id="status" role="status" hidden></p>
     <details id="home-guide" hidden>
-      <summary>Aggiungi RB Reader alla Home</summary>
-      <p>In Safari, tocca <strong>Condividi → Aggiungi alla schermata Home → Aggiungi</strong>. Poi apri RB Reader dalla nuova icona.</p>
+      <summary>Aggiungi RB Reader Web alla Home</summary>
+      <p>In Safari, tocca <strong>Condividi → Aggiungi alla schermata Home → Aggiungi</strong>. Poi apri RB Reader Web dalla nuova icona.</p>
     </details>
     <section id="route" hidden>
       <div class="route-header"><h2 id="title"></h2><p id="count"></p><p id="crew" hidden></p></div>
@@ -72,7 +72,10 @@
   <dialog id="ranking-qr" aria-labelledby="qr-title">
     <h2 id="qr-title">QR per RB Ranking</h2>
     <canvas id="qr-image" aria-label="Codice QR dei risultati"></canvas>
-    <form method="dialog" class="dialog-actions"><button>Chiudi</button></form>
+    <form method="dialog" class="dialog-actions">
+      <a id="save-qr" download>Scarica QR</a>
+      <button>Chiudi</button>
+    </form>
   </dialog>
   <dialog id="run-setup" aria-labelledby="run-setup-title">
     <form method="dialog">
