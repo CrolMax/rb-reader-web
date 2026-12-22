@@ -764,7 +764,7 @@ function choosePack(session) {
   byId("saved-title").hidden = !hasPack;
   resumePack.hidden = !hasPack;
   pickPack.textContent = hasPack ? "NEW" : "Carica ZIP";
-  if (!startReader.open) startReader.showModal();
+  if (!startReader.open) startReader.show();
 }
 
 startReader.addEventListener("cancel", event => event.preventDefault());

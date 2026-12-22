@@ -46,7 +46,17 @@ main { width: min(100%, 760px); margin: 0 auto; padding: 16px 12px calc(110px + 
   border: 0;
   border-radius: 12px;
 }
-#start-reader::backdrop, #ranking-qr::backdrop { background: #172623ad; }
+#ranking-qr::backdrop { background: #172623ad; }
+#start-reader {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  height: fit-content;
+  max-height: calc(100% - 32px);
+  overflow: auto;
+  z-index: 3;
+  box-shadow: 0 8px 32px #17262345;
+}
 #start-reader p { margin-top: 8px; overflow-wrap: anywhere; }
 .dialog-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .dialog-actions button { flex: 1; background: #edf1ee; color: var(--dark); }
